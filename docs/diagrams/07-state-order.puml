@@ -1,0 +1,56 @@
+@startuml
+title 助老服务工单全生命周期 UML 状态机图（8 状态闭环与双轨资产联动）
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam state {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    StartColor #1E293B
+    EndColor #1E293B
+    ArrowColor #475569
+}
+
+[*] --> PENDING : 三渠道下单(老人/子女/网格员)\n[公益补贴+时间币 >= 预估额]\n/ 双轨预冻结补贴与时间币 + 写冻结流水
+
+state "PENDING\n(待接单)" as PENDING #EFF6FF
+PENDING : entry / 推送至公海任务池（默认脱敏）\n或等待网格员触发智能推荐派单
+
+PENDING --> CANCELLED : 发起人或管理员取消工单\n/ 原路解冻 frozen_subsidy 与 frozen_coin\n+ 写 ORDER_UNFREEZE 流水
+
+PENDING --> ACCEPTED : ① 志愿者公海抢单 [Redisson锁 + 乐观锁通过 + 在途<上限]\n② 调度员智能推荐派单 [记录4维打分快照]\n/ 锁定接单人 + 在途单数+1
+
+state "ACCEPTED\n(已接单)" as ACCEPTED #F0FDF4
+ACCEPTED : entry / 动态放行该志愿者查看目标老人电话与门牌
+
+ACCEPTED --> IN_SERVICE : 志愿者到达现场点击“上门签入”\n/ Haversine 校验楼栋围栏距离(<=200m正常)\n+ 记录 CHECK_IN 日志
+
+state "IN_SERVICE\n(服务中)" as IN_SERVICE #ECFDF5
+IN_SERVICE : do / 开展线下助老服务并采集现场照片
+
+IN_SERVICE --> WAIT_EVALUATE : 志愿者上传水印照片并点击“完工签出”\n/ Graphics2D 加盖时间与网格水印\n+ 计算 actual_minutes + 记录 CHECK_OUT 日志
+
+state "WAIT_EVALUATE\n(已签出 / 待评价)" as WAIT_EVALUATE #FEFCE8
+WAIT_EVALUATE : entry / 恢复老人联系信息为脱敏状态；\n推送水印现场照片给老人及远程子女
+
+WAIT_EVALUATE --> COMPLETED : 老人/子女提交评价 或 超48h系统自动好评\n[风控校验全部正常：评分>=3星 & 无申诉 & 时长正常 & 围栏通过]\n/ 事务+乐观锁核销冻结额、志愿者入账时间币与荣誉工时
+
+WAIT_EVALUATE --> REVIEW_REQUIRED : 老人/子女评价、申诉 或 超时触发风控\n[评分<=2星 OR 主动申诉 OR 时长异常(<5m或>3倍) OR 围栏偏离]\n/ 拦截自动结算 + 创建异常复核单
+
+state "REVIEW_REQUIRED\n(异常待复核)" as REVIEW_REQUIRED #FEF2F2
+REVIEW_REQUIRED : do / 暂停时间币结算，等待居委会管理员\n核查水印照片、围栏距离与双方说明
+
+REVIEW_REQUIRED --> COMPLETED : 管理员裁定通过(原样结算 / 调整核定时长)\n/ 按核定时长多退少补结算时间币与荣誉工时
+
+REVIEW_REQUIRED --> REJECTED : 管理员裁定驳回(判定刷单/无效服务)\n/ 原路全额退还老人冻结补贴与时间币\n+ 志愿者不入账并记录违约次数+1
+
+state "COMPLETED\n(已完成 / 已结算)" as COMPLETED #DCFCE7
+state "CANCELLED\n(已取消)" as CANCELLED #F1F5F9
+state "REJECTED\n(复核驳回 / 无效单)" as REJECTED #FEE2E2
+
+COMPLETED --> [*]
+CANCELLED --> [*]
+REJECTED --> [*]
+
+@enduml

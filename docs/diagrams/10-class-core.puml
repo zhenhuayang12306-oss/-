@@ -1,0 +1,180 @@
+@startuml
+title 智慧社区居家养老互助服务系统 — 核心领域与关键机制 UML 类图（源码反向校准）
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    ArrowColor #475569
+}
+
+package "com.eldercare.common.sensitive（上下文动态脱敏引擎）" #FAF5FF {
+    annotation Sensitive {
+        + value() : SensitiveType
+    }
+    enum SensitiveType {
+        ID_CARD
+        PHONE
+        ROOM_NO
+        HEALTH_NOTE
+    }
+    interface ElderDataScoped {
+        + getScopedElderId() : Long
+        + getScopedGridId() : Long
+        + getScopedVolunteerUserId() : Long
+        + isScopedInFulfillment() : boolean
+    }
+    class SensitiveContext {
+        - userId : Long
+        - roles : Set<String>
+        - userGridId : Long
+        - forceUnmask : boolean
+        - allowedElderIds : Set<Long>
+    }
+    class SensitiveContextHolder {
+        - {static} HOLDER : ThreadLocal<SensitiveContext>
+        + {static} set(ctx : SensitiveContext) : void
+        + {static} get() : SensitiveContext
+        + {static} enableForceUnmask() : void
+        + {static} allowElderId(elderId : Long) : void
+        + {static} clear() : void
+    }
+    class SensitiveJsonSerializer {
+        - type : SensitiveType
+        + serialize(value : String, gen, prov) : void
+        + createContextual(prov, property) : JsonSerializer
+        - shouldShowPlain(currentBean : Object) : boolean
+    }
+    class SensitiveContextFilter {
+        # doFilterInternal(req, resp, chain) : void
+    }
+}
+
+package "com.eldercare.module.elder（老人档案与亲情绑定）" #EFF6FF {
+    class ElderProfile {
+        - id : Long
+        - userId : Long
+        - name : String
+        - idCard : String
+        - phone : String
+        - gridId : Long
+        - buildingId : Long
+        - roomNo : String
+        - isSolitary : Integer
+        - disabilityLevel : Integer
+        - chronicDiseases : String
+    }
+    class ElderProfileVO {
+        - idCard : String <<@Sensitive>>
+        - phone : String <<@Sensitive>>
+        - roomNo : String <<@Sensitive>>
+        - chronicDiseases : String <<@Sensitive>>
+        - auditLogId : Long
+    }
+    class ElderService {
+        + createElder(req, operator) : ElderProfileVO
+        + unmaskElderWithAudit(elderId, reason, fields, admin, ip, uri) : ElderProfileVO
+        + claimAccountForElder(elderId, username, phone, pwd) : Map
+        + applyFamilyBind(familyUserId, elderName, last4, rel) : FamilyElderBind
+    }
+}
+
+package "com.eldercare.module.order（并发抢单、智能派单与防作弊履约）" #F0FDF4 {
+    class ServiceOrder {
+        - id : Long
+        - orderNo : String
+        - elderId : Long
+        - volunteerUserId : Long
+        - status : String
+        - frozenSubsidyAmount : BigDecimal
+        - frozenCoinAmount : BigDecimal
+        - riskFlag : Integer
+        - version : Integer <<@Version>>
+    }
+    class ServiceOrderVO {
+        - elderPhone : String <<@Sensitive>>
+        - serviceRoomNo : String <<@Sensitive>>
+        + isScopedInFulfillment() : boolean
+    }
+    class OrderGrabService {
+        - redissonClient : RedissonClient
+        - orderGrabTxService : OrderGrabTxService
+        + grabOrder(orderId, volunteerUserId) : ServiceOrder
+        + dispatchOrder(orderId, volunteerUserId, snap) : ServiceOrder
+    }
+    class OrderGrabTxService {
+        + doAcceptInTransaction(orderId, volunteerId, mode, snap) : ServiceOrder
+    }
+    class RecommendDispatchService {
+        + recommendForOrder(orderId : Long) : Map
+        + {static} computeScore(...) : ScoreBreakdown
+    }
+    class OrderService {
+        + createOrder(...) : ServiceOrderVO
+        + cancelOrder(orderId, operator) : void
+        + checkIn(orderId, volId, lat, lng, mock, remark) : OrderFulfillmentLog
+        + checkOut(orderId, volId, lat, lng, mock, photos, remark) : OrderFulfillmentLog
+        + evaluateOrder(orderId, evalUserId, rating, ...) : ServiceOrderVO
+        + decideAnomalyReview(orderId, decision, ...) : ServiceOrderVO
+    }
+}
+
+package "com.eldercare.module.timebank（双指标账务与爱心驿站）" #FEFCE8 {
+    class TimeBankAccount {
+        - id : Long
+        - userId : Long
+        - elderId : Long
+        - timeCoinBalance : BigDecimal
+        - frozenCoin : BigDecimal
+        - monthlySubsidyBalance : BigDecimal
+        - frozenSubsidy : BigDecimal
+        - totalVolunteerHours : BigDecimal
+        - version : Integer <<@Version>>
+    }
+    class TimeBankLedger {
+        - ledgerNo : String
+        - bizNo : String
+        - accountId : Long
+        - bizType : String
+        - assetType : String
+        - amount : BigDecimal
+        - balanceBefore : BigDecimal
+        - balanceAfter : BigDecimal
+    }
+    class TimeBankLedgerService {
+        + {static} computeFreezeSplit(sub, coin, req) : FreezeAllocation
+        + initAccountForElder(elder : ElderProfile) : TimeBankAccount
+        + freezeForOrder(elderId, orderNo, estCoins) : FreezeAllocation
+        + unfreezeForOrder(elderId, orderNo, sub, coin, reason) : void
+        + settleOrder(...) : void
+        + transferToElder(fromUserId, elderId, amount, remark) : String
+    }
+    class MallService {
+        + exchange(userId, itemId, quantity) : MallExchangeOrder
+        + verifyByCode(verifyCode, operatorId) : MallExchangeOrder
+        + cancelExchange(userId, exchangeId) : MallExchangeOrder
+    }
+}
+
+' ========== 类间核心关系 ==========
+ElderProfileVO ..|> ElderDataScoped
+ServiceOrderVO ..|> ElderDataScoped
+SensitiveJsonSerializer ..> SensitiveContextHolder : 读取脱敏上下文
+SensitiveContextHolder o-- SensitiveContext
+SensitiveContextFilter ..> SensitiveContextHolder : set / finally clear
+SensitiveJsonSerializer ..> SensitiveType
+
+ElderService ..> ElderProfile
+ElderService ..> TimeBankLedgerService : 建档初始化账户
+OrderGrabService --> OrderGrabTxService : 外层锁调用内层事务
+OrderGrabTxService ..> ServiceOrder : 乐观锁更新
+OrderService --> OrderGrabService : 抢单/派单委托
+OrderService --> TimeBankLedgerService : 双轨冻结/解冻/结算
+RecommendDispatchService ..> ServiceOrder : 读取楼栋坐标计算距离
+TimeBankLedgerService ..> TimeBankAccount : 乐观锁更新
+TimeBankLedgerService ..> TimeBankLedger : Append-Only写流水
+MallService --> TimeBankLedgerService : 扣币/退币
+
+@enduml

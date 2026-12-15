@@ -1,0 +1,96 @@
+@startuml
+title 高并发公海抢单时序图（Redisson 分布式锁外层 + Spring 事务与数据库乐观锁内层）
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #334155
+    ActorBorderColor #1E293B
+    LifeLineBorderColor #64748B
+    ParticipantBackgroundColor #F8FAFC
+    ParticipantBorderColor #334155
+    BoxBorderColor #94A3B8
+}
+
+actor "志愿者 A\n(H5 端)" as VolA
+actor "志愿者 B\n(并发争抢)" as VolB
+participant "OrderController" as Ctrl
+participant "OrderGrabService\n(分布式锁外层·无事务)" as LockSvc
+database "Redis 7\n(Redisson RLock)" as Redis
+participant "OrderGrabTxService\n(@Transactional 内层)" as TxSvc
+database "MySQL 8.0\n(service_order)" as MySQL
+
+note over LockSvc, TxSvc
+  核心架构红线：分布式锁必须在数据库事务【外层】获取与释放，
+  确保内层 @Transactional 完成 COMMIT 后再执行 unlock()，
+  彻底杜绝“锁已释放但事务未提交”引发的脏读与超抢。
+end note
+
+== 1. 高并发同时发起公海抢单请求（同一 orderId） ==
+VolA -> Ctrl : POST /api/v1/orders/{orderId}/grab
+activate Ctrl
+VolB -> Ctrl : POST /api/v1/orders/{orderId}/grab (毫秒级并发)
+
+Ctrl -> LockSvc : grabOrder(orderId, volA)
+activate LockSvc
+Ctrl -> LockSvc : grabOrder(orderId, volB)
+
+== 2. Redisson 细粒度工单锁竞争（Key: lock:order:grab:{orderId}） ==
+LockSvc -> Redis : tryLock(waitTime=0, leaseTime=10s) [线程 A]
+activate Redis
+Redis --> LockSvc : true（线程 A 获锁成功）
+
+LockSvc -> Redis : tryLock(waitTime=0, leaseTime=10s) [线程 B]
+Redis --> LockSvc : false（线程 B 快速失败，零阻塞等待）
+deactivate Redis
+
+LockSvc --> Ctrl : 抛出 BusinessException(40901) [线程 B]
+Ctrl --> VolB : 409 "该工单已被其他志愿者认领"
+
+== 3. 获锁线程 A 进入独立事务 Bean 执行校验与乐观锁更新 ==
+LockSvc -> TxSvc : doGrabInTransaction(orderId, volA)
+activate TxSvc
+TxSvc -> MySQL : BEGIN TRANSACTION
+activate MySQL
+
+TxSvc -> MySQL : SELECT * FROM service_order WHERE id = #{orderId}
+MySQL --> TxSvc : order (status='PENDING', version=v)
+
+alt status != 'PENDING'
+    TxSvc -> MySQL : ROLLBACK
+    TxSvc --> LockSvc : 抛出 40901 (工单已被认领)
+else status == 'PENDING'
+    TxSvc -> MySQL : SELECT active_order_count FROM volunteer_profile WHERE user_id = #{volA}
+    MySQL --> TxSvc : activeCount
+
+    alt activeCount >= maxActiveOrders (默认 3)
+        TxSvc -> MySQL : ROLLBACK
+        TxSvc --> LockSvc : 抛出 42202 (在途工单已达上限，禁止囤单)
+    else 未达上限，执行数据库条件乐观锁更新
+        TxSvc -> MySQL : UPDATE service_order\nSET status='ACCEPTED', volunteer_user_id=#{volA},\n    dispatch_mode='POOL_GRAB', accepted_at=NOW(), version=version+1\nWHERE id=#{orderId} AND status='PENDING' AND version=#{v}
+        MySQL --> TxSvc : affectedRows
+
+        alt affectedRows == 0 (极端情况被后台推荐派单抢先修改)
+            TxSvc -> MySQL : ROLLBACK
+            TxSvc --> LockSvc : 抛出 40901 (并发版本冲突)
+        else affectedRows == 1 (抢单落库成功)
+            TxSvc -> MySQL : UPDATE volunteer_profile\nSET active_order_count = active_order_count + 1\nWHERE user_id = #{volA}
+            TxSvc -> MySQL : COMMIT（事务正式提交，状态持久化可见）
+            deactivate MySQL
+            TxSvc --> LockSvc : 返回抢单成功结果
+        end
+    end
+end
+deactivate TxSvc
+
+== 4. 事务提交完毕后在 finally 块安全释放分布式锁 ==
+LockSvc -> Redis : if (lock.isHeldByCurrentThread()) lock.unlock()
+Redis --> LockSvc : OK
+LockSvc --> Ctrl : Result.success(orderDetailVO)
+deactivate LockSvc
+
+Ctrl --> VolA : 200 抢单成功（履约期内自动放行老人联系电话与门牌号）
+deactivate Ctrl
+
+@enduml

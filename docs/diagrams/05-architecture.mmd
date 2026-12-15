@@ -1,0 +1,76 @@
+flowchart TB
+    %% 智慧社区居家养老互助服务系统 — 总体分层技术架构图
+    %% 对应论文章节：第 4 章 系统总体架构设计
+
+    subgraph L1["1. 端侧表现层（Vue 3 + Vite + Pinia + Vue Router 单工程双端路由）"]
+        direction LR
+        PC["PC 社区管理后台 (/admin/*)\nElement Plus + 动态权限菜单\n档案审核 / 智能派单 / 异常复核 / 参数调优"]
+        SCREEN["社区老龄态势感知大屏\nECharts 5 全屏可视化\n6 大核心老龄与工单监控面板"]
+        H5["移动自适应 H5 (/m/*)\nVant 4 + 长辈关怀模式一键切换\n老人四大金刚区 / 子女代办 / 志愿者抢单打卡 / 网格员建档"]
+    end
+
+    subgraph L2["2. 网关与安全过滤层（Spring Security 6 + JWT + 全局切面）"]
+        direction LR
+        JWT["JWT 认证过滤器\n令牌验签 + Redis 黑名单校验"]
+        RBAC["多角色 RBAC 鉴权\n@PreAuthorize 方法级控制\n支持子女+志愿者复合身份"]
+        SENS_CTX["SensitiveContextFilter\nThreadLocal 注入角色/网格/履约状态\n与明文审计放行上下文"]
+        EX_HANDLER["全局异常处理与参数校验\n统一响应 Result 与业务错误码"]
+    end
+
+    subgraph L3["3. 业务应用与领域服务层（Spring Boot 3 / JDK 17）"]
+        direction LR
+        MOD_ELDER["养老档案与代理申报服务\n无手机老人建档与认领\n亲情绑定 / 三渠道下单 / 强审计明文查阅"]
+        MOD_ORDER["服务撮合与履约风控服务\n公海抢单 / 智能推荐派单\n围栏打卡 / 水印凭证 / 评价与异常复核"]
+        MOD_TB["时间银行账务与驿站服务\n双指标单账本 / 双轨冻结结算\n月度公益补贴 / 亲情转赠 / 驿站核销"]
+        MOD_DASH["态势感知与系统管理服务\nECharts 6 维聚合统计\n网格楼栋坐标 / 动态参数 / RBAC 维护"]
+    end
+
+    subgraph L4["4. 核心技术引擎层"]
+        direction LR
+        ENG_LOCK["Redisson 分布式锁\n外层加锁 + 内层事务\n+ 数据库乐观锁防超抢"]
+        ENG_REC["多属性加权推荐引擎\n离线 Haversine 球面距离\n距离/技能/评分/负载可解释打分"]
+        ENG_WM["防作弊履约与风控引擎\nGraphics2D 时间网格水印\n低分/时长/围栏三类异常拦截"]
+        ENG_MASK["@Sensitive 动态脱敏引擎\nJackson ContextualSerializer\n按角色与履约态动态掩码"]
+        ENG_JOB["Spring Scheduled 定时引擎\n月初公益补贴自动发放\n48h 超时自动好评与结算"]
+    end
+
+    subgraph L5["5. 数据持久化与基础设施层（零外部收费 API 依赖）"]
+        direction LR
+        MYSQL[("MySQL 8.0 (InnoDB)\nMyBatis-Plus + 乐观锁插件\n21 张核心表 / 不可篡改流水与审计表")]
+        REDIS[("Redis 7\nRedisson 分布式锁\nJWT 黑名单 / 配置缓存 / 大屏短时缓存")]
+        DISK[("本地磁盘文件存储\nSpring 静态资源映射 (/uploads/**)\n持久化抗篡改水印现场照片")]
+    end
+
+    PC --> JWT
+    SCREEN --> JWT
+    H5 --> JWT
+
+    JWT --> RBAC --> SENS_CTX --> EX_HANDLER
+
+    EX_HANDLER --> MOD_ELDER
+    EX_HANDLER --> MOD_ORDER
+    EX_HANDLER --> MOD_TB
+    EX_HANDLER --> MOD_DASH
+
+    MOD_ELDER --> ENG_MASK
+    MOD_ORDER --> ENG_LOCK
+    MOD_ORDER --> ENG_REC
+    MOD_ORDER --> ENG_WM
+    MOD_ORDER --> ENG_MASK
+    MOD_TB --> ENG_JOB
+
+    MOD_ELDER --> MYSQL
+    MOD_ORDER --> MYSQL
+    MOD_TB --> MYSQL
+    MOD_DASH --> MYSQL
+
+    ENG_LOCK --> REDIS
+    JWT --> REDIS
+    MOD_DASH --> REDIS
+    ENG_WM --> DISK
+
+    style L1 fill:#EFF6FF,stroke:#3B82F6,color:#1E3A8A
+    style L2 fill:#FEFCE8,stroke:#CA8A04,color:#713F12
+    style L3 fill:#F0FDF4,stroke:#16A34A,color:#14532D
+    style L4 fill:#FAF5FF,stroke:#9333EA,color:#581C87
+    style L5 fill:#F8FAFC,stroke:#475569,color:#0F172A

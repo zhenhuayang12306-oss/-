@@ -1,0 +1,93 @@
+@startuml
+title 智慧社区居家养老互助服务系统 — 核心模块细化用例图（含 Include / Extend）
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #1E293B
+    ArrowColor #334155
+}
+
+left to right direction
+
+actor "老人" as Elder
+actor "子女/家属" as Family
+actor "志愿者" as Volunteer
+actor "网格员" as GridWorker
+actor "居委会管理员" as Admin
+
+rectangle "核心业务用例细化关系" {
+
+    ' ---- 需求提报与冻结 ----
+    usecase "老人自主一键提报" as U_ElderOrder
+    usecase "子女远程代客下单" as U_FamilyOrder
+    usecase "网格员上门代理登记" as U_GridOrder
+    usecase "公益额度/时间币预检与冻结" as U_Freeze
+    usecase "无账号老人建档并初始化账户" as U_InitProfile
+
+    ' ---- 撮合与履约 ----
+    usecase "公海任务池抢单" as U_Grab
+    usecase "Redisson分布式锁并发防超抢" as U_Lock
+    usecase "触发智能推荐派单" as U_Dispatch
+    usecase "Haversine距离与多属性加权计算" as U_CalcScore
+    usecase "上门签入/签出履约" as U_Fulfill
+    usecase "地理围栏距离校验" as U_Geofence
+    usecase "现场照片加盖时间网格水印" as U_Watermark
+    usecase "服务双向评价与自动风控" as U_Review
+    usecase "异常工单人工复核裁定" as U_ManualReview
+    usecase "时间币自动结算与工时入账" as U_Settle
+
+    ' ---- 时间银行与安全脱敏 ----
+    usecase "亲情代际转赠时间币" as U_Transfer
+    usecase "乐观锁原子记账与流水落库" as U_Ledger
+    usecase "查看老人健康档案与工单" as U_ViewElder
+    usecase "基于角色与履约状态动态脱敏" as U_Mask
+    usecase "申请查看明文并记录审计日志" as U_AuditUnmask
+}
+
+' ---- 角色连线 ----
+Elder --> U_ElderOrder
+Elder --> U_Review
+Family --> U_FamilyOrder
+Family --> U_Review
+Family --> U_Transfer
+GridWorker --> U_GridOrder
+GridWorker --> U_Dispatch
+GridWorker --> U_ViewElder
+Volunteer --> U_Grab
+Volunteer --> U_Fulfill
+Volunteer --> U_Review
+Volunteer --> U_Transfer
+Volunteer --> U_ViewElder
+Admin --> U_Dispatch
+Admin --> U_ManualReview
+Admin --> U_ViewElder
+
+' ---- Include（必经包含关系）----
+U_ElderOrder ..> U_Freeze : <<include>>
+U_FamilyOrder ..> U_Freeze : <<include>>
+U_GridOrder ..> U_Freeze : <<include>>
+
+U_Grab ..> U_Lock : <<include>>
+U_Dispatch ..> U_CalcScore : <<include>>
+
+U_Fulfill ..> U_Geofence : <<include>>
+U_Fulfill ..> U_Watermark : <<include>>
+
+U_Transfer ..> U_Ledger : <<include>>
+U_Settle ..> U_Ledger : <<include>>
+
+U_ViewElder ..> U_Mask : <<include>>
+
+' ---- Extend（条件扩展关系）----
+U_InitProfile ..> U_GridOrder : <<extend>>\n[老人首次未建档]
+U_ManualReview ..> U_Review : <<extend>>\n[差评/时长异常/围栏偏离]
+U_Settle ..> U_Review : <<extend>>\n[风控校验正常通过]
+U_Settle ..> U_ManualReview : <<extend>>\n[管理员复核裁定通过]
+U_AuditUnmask ..> U_ViewElder : <<extend>>\n[管理员申请查看明文]
+
+@enduml

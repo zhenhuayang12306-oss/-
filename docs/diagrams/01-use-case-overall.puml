@@ -1,0 +1,100 @@
+@startuml
+title 智慧社区居家养老互助服务系统 — 总体 UML 用例图
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+skinparam usecase {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    ArrowColor #475569
+}
+
+left to right direction
+
+' ========== 参与方（5 类核心 Actor） ==========
+actor "老人\n(Elder)" as Elder
+actor "子女/家属\n(Family)" as Family
+actor "志愿者\n(Volunteer)" as Volunteer
+actor "社区网格员\n(GridWorker)" as GridWorker
+actor "居委会管理员\n(Admin)" as Admin
+
+note bottom of Family
+  支持多角色 RBAC 复合身份：
+  同一账号可兼任“子女/家属 + 志愿者”，
+  赚取时间币后直接代际转赠给父母账户。
+end note
+
+note top of Elder
+  支持“无登录账号”模式：
+  高龄/失能老人可仅以独立健康档案
+  + 独立时间账户形态享受代办服务。
+end note
+
+' ========== 系统边界 ==========
+rectangle "智慧社区居家养老互助服务系统" {
+
+    package "模块一：养老需求提报与代理申报" #EFF6FF {
+        usecase "UC-01 切换长辈关怀模式\n一键提报助老需求" as UC01
+        usecase "UC-02 亲情绑定与\n远程代客下单" as UC02
+        usecase "UC-03 老人健康档案建档\n与上门代理登记" as UC03
+    }
+
+    package "模块二：服务撮合调度与履约闭环" #F0FDF4 {
+        usecase "UC-04 公海任务池\n并发抢单" as UC04
+        usecase "UC-05 多属性加权\n智能推荐派单" as UC05
+        usecase "UC-06 地理围栏打卡\n与水印照片上传" as UC06
+        usecase "UC-07 服务双向评价\n与异常申诉" as UC07
+        usecase "UC-08 异常工单\n人工复核裁定" as UC08
+    }
+
+    package "模块三：“时间银行”储蓄与代际流转" #FEFCE8 {
+        usecase "UC-09 查看时间币余额\n与公益补贴流水" as UC09
+        usecase "UC-10 亲情代际\n时间币转赠" as UC10
+        usecase "UC-11 社区爱心驿站\n物资兑换与核销" as UC11
+        usecase "UC-12 公益补贴额度\n与驿站商品管理" as UC12
+    }
+
+    package "模块四：社区老龄态势感知与后台管理" #FAF5FF {
+        usecase "UC-13 多角色 RBAC\n权限与用户管理" as UC13
+        usecase "UC-14 敏感健康数据\n申请明文查阅(审计)" as UC14
+        usecase "UC-15 推荐算法权重与\n网格经纬度配置" as UC15
+        usecase "UC-16 ECharts 社区老龄\n综合态势感知大屏" as UC16
+    }
+}
+
+' ========== 角色与用例关联 ==========
+Elder --> UC01
+Elder --> UC07
+Elder --> UC09
+
+Family --> UC02
+Family --> UC07
+Family --> UC09
+Family --> UC10
+
+Volunteer --> UC04
+Volunteer --> UC06
+Volunteer --> UC07
+Volunteer --> UC09
+Volunteer --> UC10
+Volunteer --> UC11
+
+GridWorker --> UC03
+GridWorker --> UC05
+GridWorker --> UC11
+GridWorker --> UC16
+
+Admin --> UC03
+Admin --> UC05
+Admin --> UC08
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
+Admin --> UC15
+Admin --> UC16
+
+@enduml

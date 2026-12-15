@@ -1,0 +1,104 @@
+@startuml
+title “时间银行”工单自动结算与亲情代际转赠时序图（事务 + 乐观锁 + 不可篡改双边流水）
+
+skinparam dpi 300
+skinparam defaultFontName "Microsoft YaHei"
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor #334155
+    ActorBorderColor #1E293B
+    LifeLineBorderColor #64748B
+    ParticipantBackgroundColor #F8FAFC
+    ParticipantBorderColor #334155
+    GroupBackgroundColor #F8FAFC
+    GroupBorderColor #475569
+}
+
+actor "老人 / 子女 / 管理员" as Actor
+participant "Order / TimeBank\nController" as Ctrl
+participant "TimeBankLedgerService\n(@Transactional)" as BankSvc
+database "MySQL 8.0\n(time_bank_account)" as AcctDB
+database "MySQL 8.0\n(time_bank_ledger)" as LedgerDB
+
+' ========================================================================
+group 场景一：助老工单完结自动结算（双轨冻结核销 + 志愿者双指标入账）
+' ========================================================================
+    Actor -> Ctrl : 评价完成(风控正常) 或 管理员复核裁定通过
+    activate Ctrl
+    Ctrl -> BankSvc : settleOrder(order, settledCoins, actualHours)
+    activate BankSvc
+
+    BankSvc -> AcctDB : BEGIN TRANSACTION
+    activate AcctDB
+    BankSvc -> AcctDB : 查询老人账户(elderAcct, v1) 与 志愿者账户(volAcct, v2)\n(按 account_id 升序锁定更新，杜绝并发死锁)
+    AcctDB --> BankSvc : 返回双账户快照与乐观锁版本号
+
+    note right of BankSvc
+      双轨核销规则（防公益补贴套现）：
+      1. 优先核销 frozen_subsidy，再核销 frozen_coin；
+      2. 若 settledCoins < 预冻结总额：
+         剩余未消耗部分优先退回 time_coin_balance，
+         其次原路退回 monthly_subsidy_balance。
+    end note
+
+    BankSvc -> AcctDB : UPDATE time_bank_account (老人账户)\n扣减 frozen_subsidy / frozen_coin，原路退回结余\nWHERE id=#{elderAcctId} AND version=#{v1}
+    AcctDB --> BankSvc : affectedRows = 1 (若为0则回滚并乐观锁重试)
+
+    BankSvc -> AcctDB : UPDATE time_bank_account (志愿者账户)\nSET time_coin_balance = time_coin_balance + #{settledCoins},\n    total_volunteer_hours = total_volunteer_hours + #{actualHours},\n    version = version + 1\nWHERE id=#{volAcctId} AND version=#{v2}
+    AcctDB --> BankSvc : affectedRows = 1
+
+    BankSvc -> LedgerDB : INSERT 老人核销/退余流水\n(biz_no=order_no, ORDER_SETTLE_OUT / ORDER_UNFREEZE)
+    BankSvc -> LedgerDB : INSERT 志愿者时间币入账流水\n(biz_no=order_no, ORDER_SETTLE_IN, asset=TIME_COIN)
+    BankSvc -> LedgerDB : INSERT 志愿者荣誉工时累加流水\n(biz_no=order_no, ORDER_SETTLE_IN, asset=VOLUNTEER_HOURS)
+    LedgerDB --> BankSvc : 流水全部落库成功（Append-Only 不可篡改）
+
+    BankSvc -> AcctDB : COMMIT
+    deactivate AcctDB
+    BankSvc --> Ctrl : 结算完成，工单归档 COMPLETED
+    deactivate BankSvc
+    Ctrl --> Actor : 200 结算成功
+    deactivate Ctrl
+end
+
+' ========================================================================
+group 场景二：子女/志愿者亲情代际转赠（保留荣誉工时不变 + 同 biz_no 双边对账）
+' ========================================================================
+    Actor -> Ctrl : POST /api/v1/timebank/transfer\n{ targetElderId, amount, remark }
+    activate Ctrl
+    Ctrl -> BankSvc : transferToElder(fromUserId, targetElderId, amount, remark)
+    activate BankSvc
+
+    BankSvc -> AcctDB : 校验 family_elder_bind (bind_status = 'APPROVED')
+    alt 未建立有效亲情绑定
+        BankSvc --> Ctrl : 抛出 42203 (未绑定亲情关系，禁止转赠)
+        Ctrl --> Actor : 422 业务校验失败
+    else 亲情关系有效
+        BankSvc -> AcctDB : BEGIN TRANSACTION
+        activate AcctDB
+        BankSvc -> AcctDB : 查询转出方账户(fromAcct, vA) 与 父母独立账户(toAcct, vB)
+
+        alt fromAcct.time_coin_balance < amount
+            BankSvc -> AcctDB : ROLLBACK
+            BankSvc --> Ctrl : 抛出 42201 (可用时间币余额不足)
+            Ctrl --> Actor : 422 余额不足（公益补贴不可转赠）
+        else 余额充足（按 account_id 升序执行乐观锁更新）
+            BankSvc -> AcctDB : UPDATE time_bank_account (转出方)\nSET time_coin_balance = time_coin_balance - #{amount},\n    version = version + 1\nWHERE id=#{fromId} AND version=#{vA} AND time_coin_balance >= #{amount}
+            note right of AcctDB : 严格保留 total_volunteer_hours\n累计荣誉工时不扣减！
+
+            BankSvc -> AcctDB : UPDATE time_bank_account (父母账户)\nSET time_coin_balance = time_coin_balance + #{amount},\n    version = version + 1\nWHERE id=#{toId} AND version=#{vB}
+
+            BankSvc -> LedgerDB : INSERT TRANSFER_OUT 流水 (biz_no=TRF..., fromId, balance_before/after)
+            BankSvc -> LedgerDB : INSERT TRANSFER_IN 流水 (同一 biz_no=TRF..., toId, balance_before/after)
+            LedgerDB --> BankSvc : 双边对账流水落库成功
+
+            BankSvc -> AcctDB : COMMIT
+            deactivate AcctDB
+            BankSvc --> Ctrl : 转赠成功（返回双边流水号与最新余额）
+            deactivate BankSvc
+            Ctrl --> Actor : 200 亲情转赠实时到账
+            deactivate Ctrl
+        end
+    end
+end
+
+@enduml

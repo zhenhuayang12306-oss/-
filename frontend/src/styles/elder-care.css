@@ -1,0 +1,125 @@
+/* =========================================================================
+ * 长辈关怀模式 (Elder Care Accessibility Mode)
+ * 对标 Apple Health 大字适老化规范：纯净亮白画布、超高对比墨色 (>16:1)、
+ * 超大触控热区 (>= 56px)、清爽单栏间距，绝无生硬黑框与视觉杂音。
+ * ========================================================================= */
+
+html[data-theme="elder-care"] {
+  --text-heading: 26px;
+  --text-body: 19px;
+  --text-sm: 16px;
+  --bg-page: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f4f8;
+  --ink-primary: #090d14;
+  --ink-secondary: #1e293b;
+  --ink-muted: #334155;
+  --accent: #084a39;
+  --line: #cbd5e1;
+}
+
+html[data-theme="elder-care"] .mobile-shell {
+  font-size: 19px !important;
+  line-height: 1.65;
+  color: #090d14 !important;
+  background-color: #ffffff !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell h1,
+html[data-theme="elder-care"] .mobile-shell h2,
+html[data-theme="elder-care"] .mobile-shell h3,
+html[data-theme="elder-care"] .mobile-shell .section-title {
+  font-size: 25px !important;
+  font-weight: 800 !important;
+  color: #090d14 !important;
+  letter-spacing: -0.01em;
+}
+
+html[data-theme="elder-care"] .mobile-shell .meta,
+html[data-theme="elder-care"] .mobile-shell .info-line,
+html[data-theme="elder-care"] .mobile-shell .hint,
+html[data-theme="elder-care"] .mobile-shell .sc-meta,
+html[data-theme="elder-care"] .mobile-shell .hero-sub,
+html[data-theme="elder-care"] .mobile-shell .van-cell,
+html[data-theme="elder-care"] .mobile-shell .van-field__label,
+html[data-theme="elder-care"] .mobile-shell .van-field__control,
+html[data-theme="elder-care"] .mobile-shell .van-radio__label,
+html[data-theme="elder-care"] .mobile-shell .van-tab__text {
+  font-size: 18px !important;
+  color: #090d14 !important;
+  font-weight: 600 !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-field__control::placeholder {
+  font-size: 17px !important;
+  color: #475569 !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-field {
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 8px;
+  padding: 12px 0 !important;
+  background: transparent !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-field__label {
+  width: 100% !important;
+  margin-right: 0 !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-field__value {
+  width: 100% !important;
+  background: #f5f7fa;
+  border: 1.5px solid #94a3b8;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-button {
+  min-height: 56px !important;
+  font-size: 19px !important;
+  font-weight: 700 !important;
+  border-radius: 12px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .care-toggle-btn {
+  min-height: 42px !important;
+  font-size: 16px !important;
+  padding: 0 14px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .service-tile {
+  padding: 16px 12px !important;
+  border-width: 1.5px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .sc-name {
+  font-size: 22px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .sc-tag {
+  font-size: 15px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .sc-meta {
+  font-size: 15px !important;
+  white-space: nowrap;
+}
+
+html[data-theme="elder-care"] .mobile-shell .m-val {
+  font-size: 30px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-tabbar {
+  height: 70px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-tabbar-item__icon {
+  font-size: 26px !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .van-tabbar-item__text {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+}

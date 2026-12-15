@@ -1,0 +1,235 @@
+erDiagram
+    %% 智慧社区居家养老互助服务系统 — 核心数据库概念结构 E-R 图（覆盖全部 21 张表）
+    %% 对应文档：docs/specs/database-schema.md
+
+    sys_user {
+        bigint id PK "用户ID"
+        varchar username UK "登录账号"
+        varchar phone UK "手机号"
+        bigint grid_id FK "所属网格ID"
+        tinyint elder_care_mode "长辈关怀模式"
+    }
+
+    sys_role {
+        bigint id PK "角色ID"
+        varchar role_code UK "角色编码"
+        varchar role_name "角色名称"
+    }
+
+    sys_permission {
+        bigint id PK "权限ID"
+        varchar perm_code UK "权限标识"
+        varchar perm_type "MENU/BUTTON/API"
+    }
+
+    sys_user_role {
+        bigint id PK
+        bigint user_id FK
+        bigint role_id FK
+    }
+
+    sys_role_permission {
+        bigint id PK
+        bigint role_id FK
+        bigint permission_id FK
+    }
+
+    community_grid {
+        bigint id PK "网格ID"
+        varchar grid_code UK "网格编码"
+        varchar grid_name "网格名称"
+        decimal center_lat "中心纬度"
+        decimal center_lng "中心经度"
+    }
+
+    community_building {
+        bigint id PK "楼栋ID"
+        bigint grid_id FK "所属网格ID"
+        varchar building_name "楼栋名称"
+        decimal lat "精确纬度"
+        decimal lng "精确经度"
+    }
+
+    elder_profile {
+        bigint id PK "老人档案ID"
+        bigint user_id UK "可空登录账号ID"
+        varchar name "老人姓名"
+        varchar id_card UK "身份证号(脱敏)"
+        varchar phone "联系电话(脱敏)"
+        bigint grid_id FK "所属网格ID"
+        bigint building_id FK "所属楼栋ID"
+        varchar room_no "详细门牌(脱敏)"
+        tinyint is_solitary "是否独居"
+        tinyint disability_level "失能等级"
+        varchar chronic_diseases "慢病备注(脱敏)"
+    }
+
+    family_elder_bind {
+        bigint id PK
+        bigint family_user_id FK "子女用户ID"
+        bigint elder_id FK "老人档案ID"
+        varchar relation_type "亲属关系"
+        varchar bind_status "绑定状态"
+    }
+
+    volunteer_profile {
+        bigint id PK
+        bigint user_id UK "用户ID"
+        json skill_tags "技能标签数组"
+        bigint home_grid_id FK "常驻网格ID"
+        decimal avg_rating "综合评分"
+        int active_order_count "在途工单数"
+        int violation_count "违约次数"
+    }
+
+    service_category {
+        bigint id PK "类目ID"
+        varchar category_code UK "类目编码"
+        varchar category_name "类目名称"
+        decimal base_hours "基准时长"
+        decimal difficulty_factor "难度系数"
+    }
+
+    service_order {
+        bigint id PK "工单ID"
+        varchar order_no UK "工单编号"
+        bigint elder_id FK "受益老人ID"
+        bigint category_id FK "服务类目ID"
+        varchar order_channel "下单渠道"
+        bigint creator_user_id FK "发起/代办人ID"
+        bigint volunteer_user_id FK "接单志愿者ID"
+        decimal estimated_coins "预估时间币"
+        decimal frozen_subsidy_amount "冻结公益补贴"
+        decimal frozen_coin_amount "冻结时间币"
+        varchar status "8状态枚举"
+        tinyint risk_flag "风控标记"
+        int version "乐观锁版本"
+    }
+
+    order_fulfillment_log {
+        bigint id PK
+        bigint order_id FK "工单ID"
+        bigint volunteer_user_id FK "志愿者ID"
+        varchar action_type "CHECK_IN/OUT"
+        decimal distance_meters "围栏距离(米)"
+        tinyint geofence_passed "围栏是否通过"
+        json photo_urls "水印照片URL"
+    }
+
+    order_evaluation {
+        bigint id PK
+        bigint order_id UK "工单ID"
+        tinyint elder_rating "1~5星评分"
+        tinyint is_complaint "是否申诉"
+        tinyint is_auto_rated "是否自动好评"
+    }
+
+    order_anomaly_review {
+        bigint id PK
+        bigint order_id UK "工单ID"
+        bigint reviewer_user_id FK "复核管理员ID"
+        json risk_types "触发风控类型"
+        varchar decision "复核裁定结论"
+        decimal adjusted_coins "核定结算币"
+    }
+
+    time_bank_account {
+        bigint id PK "账户ID"
+        varchar account_no UK "时间银行账号"
+        bigint user_id UK "可空用户ID"
+        bigint elder_id UK "可空老人档案ID"
+        decimal time_coin_balance "可用时间币"
+        decimal frozen_coin "冻结时间币"
+        decimal monthly_subsidy_balance "当月公益补贴"
+        decimal frozen_subsidy "冻结公益补贴"
+        decimal total_volunteer_hours "累计荣誉工时"
+        int version "乐观锁版本"
+    }
+
+    time_bank_ledger {
+        bigint id PK "流水ID"
+        varchar ledger_no UK "唯一流水号"
+        varchar biz_no "业务关联单号"
+        bigint account_id FK "账户ID"
+        varchar biz_type "业务类型"
+        varchar asset_type "TIME_COIN/SUBSIDY/HOURS"
+        decimal amount "变动额"
+        decimal balance_before "变动前余额"
+        decimal balance_after "变动后余额"
+    }
+
+    mall_item {
+        bigint id PK "物资ID"
+        varchar item_code UK "物资编码"
+        varchar item_name "物资名称"
+        decimal required_coins "所需时间币"
+        int stock "库存"
+        int version "乐观锁版本"
+    }
+
+    mall_exchange_order {
+        bigint id PK "兑换单ID"
+        varchar exchange_no UK "兑换单号"
+        bigint user_id FK "兑换人ID"
+        bigint account_id FK "扣款账户ID"
+        bigint item_id FK "物资ID"
+        char verify_code UK "8位唯一核销码"
+        varchar status "核销状态"
+    }
+
+    sys_config {
+        bigint id PK "配置ID"
+        varchar config_key UK "配置键"
+        varchar config_value "配置值"
+        varchar config_group "配置分组"
+        bigint updated_by FK "修改人ID"
+    }
+
+    sensitive_audit_log {
+        bigint id PK "审计ID"
+        bigint operator_user_id FK "查阅管理员ID"
+        bigint target_elder_id FK "目标老人ID"
+        json target_fields "查阅敏感字段"
+        varchar reason "法定查阅事由"
+        varchar client_ip "来源IP"
+    }
+
+    %% ========== 实体关联关系 ==========
+    sys_user ||--o{ sys_user_role : "拥有多角色"
+    sys_role ||--o{ sys_user_role : "分配给用户"
+    sys_role ||--o{ sys_role_permission : "授权"
+    sys_permission ||--o{ sys_role_permission : "归属角色"
+
+    community_grid ||--o{ community_building : "包含楼栋"
+    community_grid ||--o{ sys_user : "网格归属"
+    community_grid ||--o{ elder_profile : "网格管辖"
+    community_building ||--o{ elder_profile : "居住楼栋"
+
+    sys_user |o--o| elder_profile : "可选认领绑定"
+    sys_user ||--o| volunteer_profile : "志愿者画像"
+    community_grid ||--o{ volunteer_profile : "常驻网格"
+
+    sys_user ||--o{ family_elder_bind : "子女绑定"
+    elder_profile ||--o{ family_elder_bind : "被亲属绑定"
+
+    elder_profile ||--o{ service_order : "受益老人"
+    service_category ||--o{ service_order : "服务类目"
+    sys_user ||--o{ service_order : "发起或代办"
+    sys_user |o--o{ service_order : "接单履约"
+
+    service_order ||--o{ order_fulfillment_log : "签入签出日志"
+    service_order ||--o| order_evaluation : "双向评价"
+    service_order ||--o| order_anomaly_review : "异常复核"
+    sys_user |o--o{ order_anomaly_review : "管理员裁定"
+
+    sys_user |o--o| time_bank_account : "持有时间账户"
+    elder_profile |o--o| time_bank_account : "独立老人账户"
+    time_bank_account ||--o{ time_bank_ledger : "产生不可篡改流水"
+
+    sys_user ||--o{ mall_exchange_order : "发起兑换"
+    time_bank_account ||--o{ mall_exchange_order : "扣减时间币"
+    mall_item ||--o{ mall_exchange_order : "兑换物资"
+
+    sys_user ||--o{ sys_config : "动态调参"
+    sys_user ||--o{ sensitive_audit_log : "触发明文查阅"
+    elder_profile ||--o{ sensitive_audit_log : "被审计查阅"
