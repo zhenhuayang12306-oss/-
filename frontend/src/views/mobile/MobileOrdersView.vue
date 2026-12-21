@@ -1,5 +1,5 @@
 <template>
-  <div class="orders-page">
+  <div ref="pageRef" class="orders-page">
     <div v-if="auth.isVolunteer" class="role-tabs">
       <div class="segmented-control full-seg" role="tablist">
         <button type="button" :class="{ active: viewAs === 'VOLUNTEER' }" @click="switchView('VOLUNTEER')">我接的履约单</button>
@@ -8,7 +8,11 @@
     </div>
     <h1 v-else class="section-title">我的助老服务进度</h1>
 
-    <div v-if="!orders.length" class="empty-box">暂无相关服务工单记录</div>
+    <div v-if="!orders.length" class="empty-box">
+      <PhClipboardText :size="34" weight="duotone" class="empty-ic" />
+      <strong>暂无相关服务工单记录</strong>
+      <span>预约或认领任务后，将在这里实时追踪每一步履约进展</span>
+    </div>
 
     <div v-else class="order-list">
       <article v-for="o in orders" :key="o.id" class="order-item">
@@ -20,17 +24,46 @@
           <span class="status-inline" :class="statusClass(o.status)">{{ orderStatusLabel(o.status) }}</span>
         </div>
 
+        <!-- 4-Step Visual Progress Stepper -->
+        <div v-if="o.status !== 'CANCELLED'" class="progress-stepper">
+          <div
+            v-for="(step, idx) in buildSteps(o.status)"
+            :key="step.label"
+            class="step-node"
+            :class="[step.state]"
+          >
+            <span class="step-dot"></span>
+            <span class="step-lbl">{{ step.label }}</span>
+            <span v-if="idx < 3" class="step-line"></span>
+          </div>
+        </div>
+
         <div class="order-body">
-          <p class="meta">联系电话：{{ o.elderPhone }}</p>
-          <p v-if="o.volunteerName" class="meta">服务志愿者：{{ o.volunteerName }}</p>
+          <p class="meta"><PhPhoneCall :size="14" weight="duotone" />联系电话：{{ o.elderPhone }}</p>
+          <p v-if="o.volunteerName" class="meta"><PhUser :size="14" weight="duotone" />服务志愿者：{{ o.volunteerName }}</p>
           <p v-if="o.status !== 'CANCELLED' && o.status !== 'REJECTED'" class="meta num-tabular">
-            {{ o.status === 'COMPLETED' ? '实际结算：' + (o.settledCoins ?? o.estimatedCoins) + ' 币' : '预计折算：' + o.estimatedCoins + ' 币（优先公益补贴）' }}
+            <PhCoins :size="14" weight="duotone" />
+            {{
+              o.status === 'COMPLETED'
+                ? '实际结算：' + (o.settledCoins ?? o.estimatedCoins) + ' 币'
+                : '预计折算：' + o.estimatedCoins + ' 币（优先公益补贴）'
+            }}
           </p>
           <p class="meta-foot num-tabular">单号 {{ o.orderNo }}</p>
         </div>
 
+        <!-- Clickable Watermark Photos with Fullscreen Preview -->
         <div v-if="extractPhotos(o).length" class="photo-row">
-          <img v-for="(u, idx) in extractPhotos(o)" :key="idx" :src="u" alt="完工现场水印照片" class="thumb" />
+          <button
+            v-for="(u, idx) in extractPhotos(o)"
+            :key="idx"
+            type="button"
+            class="photo-thumb-btn"
+            @click="previewPhotos(extractPhotos(o), idx)"
+          >
+            <img :src="u" alt="完工现场水印照片" class="thumb" />
+            <span class="photo-tip">点击放大</span>
+          </button>
         </div>
 
         <div v-if="hasActions(o)" class="actions">
@@ -81,7 +114,7 @@
 
     <van-dialog v-model:show="evalShow" title="服务质量评价" show-cancel-button @confirm="submitEvaluate">
       <div style="padding: 12px 16px">
-        <div style="margin-bottom: 10px">评分：<van-rate v-model="evalForm.elderRating" color="#0c5a46" /></div>
+        <div style="margin-bottom: 10px">评分：<van-rate v-model="evalForm.elderRating" color="#d97706" /></div>
         <van-field v-model="evalForm.elderComment" label="服务评价" placeholder="志愿者服务态度与质量如何" />
         <van-cell title="遇到问题需人工核查">
           <template #right-icon><van-switch v-model="evalForm.complaint" size="20" /></template>
@@ -93,13 +126,18 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
-import { showSuccessToast, showFailToast } from 'vant'
+import { nextTick, onMounted, reactive, ref } from 'vue'
+import { showImagePreview, showSuccessToast, showFailToast } from 'vant'
+import { PhClipboardText, PhCoins, PhPhoneCall, PhUser } from '@phosphor-icons/vue'
 import { orderApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { orderStatusLabel } from '@/utils/formatters'
+import { useMotionPreference } from '@/composables/usePageMotion'
 
 const auth = useAuthStore()
+const { staggerReveal } = useMotionPreference()
+
+const pageRef = ref<HTMLElement | null>(null)
 const viewAs = ref(auth.isVolunteer && !auth.isElder && !auth.isFamily ? 'VOLUNTEER' : 'REQUESTER')
 const orders = ref<any[]>([])
 
@@ -111,6 +149,27 @@ const uploadedUrl = ref('')
 
 const geoForm = reactive({ mockLocation: true, mode: 'NEAR', remark: '' })
 const evalForm = reactive({ elderRating: 5, elderComment: '非常满意，准时耐心。', complaint: false, complaintReason: '' })
+
+function buildSteps(status: string) {
+  const isRisk = status === 'REVIEW_REQUIRED' || status === 'REJECTED'
+  const lastLabel = isRisk ? '风控复核' : '已完结'
+  let activeIdx = 0
+  if (status === 'ACCEPTED') activeIdx = 1
+  else if (status === 'IN_SERVICE' || status === 'WAIT_EVALUATE') activeIdx = 2
+  else if (status === 'COMPLETED' || isRisk) activeIdx = 3
+
+  const labels = ['已下单', '已接单', '服务中', lastLabel]
+  return labels.map((label, idx) => {
+    let state = 'is-wait'
+    if (idx < activeIdx) state = 'is-done'
+    else if (idx === activeIdx) state = isRisk ? 'is-risk' : 'is-active'
+    return { label, state }
+  })
+}
+
+function previewPhotos(urls: string[], startPosition: number) {
+  showImagePreview({ images: urls, startPosition })
+}
 
 function switchView(mode: string) {
   viewAs.value = mode
@@ -149,6 +208,8 @@ function extractPhotos(o: any): string[] {
 async function loadOrders() {
   const res: any = await orderApi.listMy({ viewAs: viewAs.value, pageNum: 1, pageSize: 20 })
   orders.value = res.data?.records || []
+  await nextTick()
+  staggerReveal(pageRef.value, '.order-item', { y: 12, duration: 0.42, stagger: 0.05 })
 }
 
 async function cancelOrder(id: number) {
@@ -172,7 +233,10 @@ async function submitCheckIn() {
     const baseLng = Number(activeOrder.value.serviceLng)
     const lat = geoForm.mode === 'NEAR' ? baseLat + 0.0002 : baseLat + 0.0048
     const res: any = await orderApi.checkIn(activeOrder.value.id, {
-      lat, lng: baseLng, mockLocation: geoForm.mockLocation, remark: geoForm.remark
+      lat,
+      lng: baseLng,
+      mockLocation: geoForm.mockLocation,
+      remark: geoForm.remark
     })
     showSuccessToast(res.message || '签入成功')
     loadOrders()
@@ -207,7 +271,11 @@ async function submitCheckOut() {
     const lat = Number(activeOrder.value.serviceLat) + 0.0001
     const lng = Number(activeOrder.value.serviceLng)
     await orderApi.checkOut(activeOrder.value.id, {
-      lat, lng, mockLocation: true, photoUrls: [uploadedUrl.value], remark: geoForm.remark
+      lat,
+      lng,
+      mockLocation: true,
+      photoUrls: [uploadedUrl.value],
+      remark: geoForm.remark
     })
     showSuccessToast('完工签出成功')
     loadOrders()
@@ -250,16 +318,31 @@ onMounted(loadOrders)
 .section-title {
   margin: 0;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--ink-primary);
 }
 
 .empty-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 46px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
   text-align: center;
-  padding: 56px 16px;
   color: var(--ink-muted);
-  font-size: var(--text-body);
+}
+
+.empty-ic {
+  color: #1e40af;
+}
+
+.empty-box strong {
+  color: var(--ink-primary);
+  font-size: 15px;
 }
 
 .order-list {
@@ -271,8 +354,9 @@ onMounted(loadOrders)
 .order-item {
   background: var(--bg-surface);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 16px;
+  border-radius: 15px;
+  padding: 15px 16px;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
 }
 
 .order-head {
@@ -280,13 +364,13 @@ onMounted(loadOrders)
   justify-content: space-between;
   align-items: flex-start;
   gap: 10px;
-  padding-bottom: 12px;
+  padding-bottom: 11px;
   border-bottom: 1px solid var(--line);
 }
 
 .order-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 16.5px;
   font-weight: 700;
   color: var(--ink-primary);
 }
@@ -297,19 +381,93 @@ onMounted(loadOrders)
   color: var(--ink-muted);
 }
 
+/* 4-Step Progress Stepper */
+.progress-stepper {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 13px 2px 11px;
+  border-bottom: 1px dashed var(--line);
+}
+
+.step-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+
+.step-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  position: relative;
+  z-index: 2;
+}
+
+.step-node.is-done .step-dot {
+  background: #059669;
+}
+
+.step-node.is-active .step-dot {
+  background: #1e40af;
+  box-shadow: 0 0 0 4px rgba(30, 64, 175, 0.18);
+}
+
+.step-node.is-risk .step-dot {
+  background: #dc2626;
+  box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18);
+}
+
+.step-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.step-node.is-done .step-lbl {
+  color: #047857;
+}
+.step-node.is-active .step-lbl {
+  color: #1e40af;
+  font-weight: 700;
+}
+.step-node.is-risk .step-lbl {
+  color: #dc2626;
+  font-weight: 700;
+}
+
+.step-line {
+  position: absolute;
+  top: 4px;
+  left: 55%;
+  width: 90%;
+  height: 2px;
+  background: #e2e8f0;
+  z-index: 1;
+}
+
+.step-node.is-done .step-line {
+  background: #059669;
+}
+
 .order-body {
   padding-top: 10px;
 }
 
 .meta {
-  margin: 4px 0;
+  margin: 5px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--text-body);
   color: var(--ink-secondary);
 }
 
 .meta-foot {
   margin: 8px 0 0;
-  font-size: var(--text-sm);
+  font-size: 12.5px;
   color: var(--ink-muted);
 }
 
@@ -317,14 +475,38 @@ onMounted(loadOrders)
   display: flex;
   gap: 8px;
   margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.photo-thumb-btn {
+  position: relative;
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: transparent;
+  border-radius: 9px;
+  overflow: hidden;
+  cursor: pointer;
 }
 
 .thumb {
-  width: 110px;
-  height: 74px;
+  width: 124px;
+  height: 82px;
   object-fit: cover;
-  border-radius: 8px;
+  display: block;
+  border-radius: 9px;
   border: 1px solid var(--line);
+}
+
+.photo-tip {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 10.5px;
 }
 
 .actions {

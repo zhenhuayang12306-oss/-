@@ -6,13 +6,16 @@ import com.eldercare.module.elder.mapper.VolunteerProfileMapper;
 import com.eldercare.module.order.entity.OrderAnomalyReview;
 import com.eldercare.module.order.entity.OrderEvaluation;
 import com.eldercare.module.order.entity.OrderFulfillmentLog;
+import com.eldercare.module.order.entity.ServiceOrder;
 import com.eldercare.module.order.mapper.OrderAnomalyReviewMapper;
 import com.eldercare.module.order.mapper.OrderEvaluationMapper;
 import com.eldercare.module.order.mapper.OrderFulfillmentLogMapper;
 import com.eldercare.module.order.mapper.ServiceOrderMapper;
 import com.eldercare.module.system.mapper.SensitiveAuditLogMapper;
+import com.eldercare.module.timebank.entity.MallExchangeOrder;
 import com.eldercare.module.timebank.entity.TimeBankAccount;
 import com.eldercare.module.timebank.entity.TimeBankLedger;
+import com.eldercare.module.timebank.mapper.MallExchangeOrderMapper;
 import com.eldercare.module.timebank.mapper.TimeBankAccountMapper;
 import com.eldercare.module.timebank.mapper.TimeBankLedgerMapper;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,6 +53,7 @@ class SecurityAndWorkflowIntegrationTest {
     @Autowired private OrderEvaluationMapper evalMapper;
     @Autowired private OrderAnomalyReviewMapper reviewMapper;
     @Autowired private VolunteerProfileMapper volunteerMapper;
+    @Autowired private MallExchangeOrderMapper mallExchangeOrderMapper;
 
     private String loginAs(String username) throws Exception {
         MvcResult r = mockMvc.perform(post("/api/v1/auth/login")
@@ -286,8 +290,16 @@ class SecurityAndWorkflowIntegrationTest {
 
         MvcResult poolRes = mockMvc.perform(get("/api/v1/orders/pool?pageNum=1&pageSize=1")
                         .header("Authorization", "Bearer " + adminToken)).andReturn();
-        long poolId = objectMapper.readTree(poolRes.getResponse().getContentAsString(StandardCharsets.UTF_8))
-                .path("data").path("records").get(0).path("id").asLong();
+        JsonNode poolRecords = objectMapper.readTree(poolRes.getResponse().getContentAsString(StandardCharsets.UTF_8))
+                .path("data").path("records");
+        long poolId;
+        if (poolRecords.isArray() && poolRecords.size() > 0) {
+            poolId = poolRecords.get(0).path("id").asLong();
+        } else {
+            ServiceOrder fallback = orderMapper.selectOne(new LambdaQueryWrapper<ServiceOrder>().last("LIMIT 1"));
+            assertNotNull(fallback, "数据库中应至少存在一条用于性能基准测试的工单");
+            poolId = fallback.getId();
+        }
 
         long tRec = measureAvgMs(10, () ->
                 mockMvc.perform(get("/api/v1/orders/" + poolId + "/recommend-volunteers")
@@ -352,6 +364,184 @@ class SecurityAndWorkflowIntegrationTest {
                 .andExpect(jsonPath("$.openapi").exists());
 
         System.out.println("[TEST_HARDENING] 越权读取403 / ELDER_SELF防绕过403 / 志愿者防自评403 / Actuator与OpenAPI 全部通过");
+    }
+
+    @Test
+    void testAdminAndGridWorkerRoleSeparation() throws Exception {
+        String adminToken = loginAs("admin");
+        String grid01Token = loginAs("grid01");
+
+        // 1. 全社区态势大屏仅居委会管理员可访问，网格员访问返回 403
+        mockMvc.perform(get("/api/v1/dashboard/overview")
+                        .header("Authorization", "Bearer " + grid01Token))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/dashboard/overview")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        // 1.5 居委会管理员禁止直接访问网格员工作台（防止绕过 @Sensitive 与明文查阅审计）
+        mockMvc.perform(get("/api/v1/grid/workbench")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isForbidden());
+
+        // 2. 网格员访问专属一线工作台 -> 200，严格返回第一网格数据、3 栋楼及真实待核销驿站兑换数
+        MallExchangeOrder tmpEx = new MallExchangeOrder();
+        tmpEx.setExchangeNo("EX_TEST_" + System.currentTimeMillis());
+        tmpEx.setUserId(1L);
+        tmpEx.setAccountId(1L);
+        tmpEx.setItemId(1L);
+        tmpEx.setItemName("集成测试核销物资");
+        tmpEx.setQuantity(1);
+        tmpEx.setTotalCoins(new BigDecimal("10.00"));
+        tmpEx.setVerifyCode("TST99887");
+        tmpEx.setStatus("PENDING_VERIFY");
+        mallExchangeOrderMapper.insert(tmpEx);
+        JsonNode wbData;
+        try {
+            long expectedPendingEx = mallExchangeOrderMapper.selectCount(
+                    new LambdaQueryWrapper<MallExchangeOrder>().eq(MallExchangeOrder::getStatus, "PENDING_VERIFY"));
+            MvcResult wbRes = mockMvc.perform(get("/api/v1/grid/workbench")
+                            .header("Authorization", "Bearer " + grid01Token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.grid.gridId").value(1))
+                    .andReturn();
+            wbData = objectMapper.readTree(wbRes.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
+            assertEquals(3, wbData.path("grid").path("buildings").size(), "第一网格应返回归属的 3 栋楼");
+            assertEquals(expectedPendingEx, wbData.path("grid").path("pendingExchangeCount").asLong(),
+                    "工作台待核销爱心驿站兑换数应与数据库 PENDING_VERIFY 记录数完全一致");
+            assertTrue(wbData.path("grid").path("pendingExchangeCount").asLong() >= 1);
+        } finally {
+            mallExchangeOrderMapper.deleteById(tmpEx.getId());
+        }
+
+        // 2.5 网格员跨网格推荐/派单/取消工单 -> 403 (40302 GRID_SCOPE_DENIED)
+        ServiceOrder otherGridPending = orderMapper.selectOne(new LambdaQueryWrapper<ServiceOrder>()
+                .eq(ServiceOrder::getStatus, "PENDING")
+                .ne(ServiceOrder::getServiceGridId, 1L)
+                .last("LIMIT 1"));
+        boolean createdTempOrder = false;
+        if (otherGridPending == null) {
+            ServiceOrder sample = orderMapper.selectOne(new LambdaQueryWrapper<ServiceOrder>()
+                    .ne(ServiceOrder::getServiceGridId, 1L)
+                    .last("LIMIT 1"));
+            assertNotNull(sample);
+            ServiceOrder tmp = new ServiceOrder();
+            tmp.setOrderNo("ORD_TST_" + System.currentTimeMillis());
+            tmp.setElderId(sample.getElderId());
+            tmp.setCategoryId(sample.getCategoryId());
+            tmp.setOrderChannel("GRID_PROXY");
+            tmp.setCreatorUserId(1L);
+            tmp.setUrgencyLevel("NORMAL");
+            tmp.setServiceGridId(sample.getServiceGridId());
+            tmp.setServiceBuildingId(sample.getServiceBuildingId());
+            tmp.setServiceRoomNo(sample.getServiceRoomNo());
+            tmp.setServiceLat(sample.getServiceLat());
+            tmp.setServiceLng(sample.getServiceLng());
+            tmp.setAppointmentTime(java.time.LocalDateTime.now().plusHours(2));
+            tmp.setEstimatedHours(new BigDecimal("1.00"));
+            tmp.setDifficultyFactor(new BigDecimal("1.00"));
+            tmp.setEstimatedCoins(new BigDecimal("10.00"));
+            tmp.setFrozenSubsidyAmount(BigDecimal.ZERO);
+            tmp.setFrozenCoinAmount(BigDecimal.ZERO);
+            tmp.setStatus("PENDING");
+            tmp.setRiskFlag(0);
+            tmp.setVersion(0);
+            orderMapper.insert(tmp);
+            otherGridPending = tmp;
+            createdTempOrder = true;
+        }
+        try {
+            mockMvc.perform(get("/api/v1/orders/" + otherGridPending.getId() + "/recommend-volunteers")
+                            .header("Authorization", "Bearer " + grid01Token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(40302));
+            mockMvc.perform(post("/api/v1/orders/" + otherGridPending.getId() + "/dispatch")
+                            .header("Authorization", "Bearer " + grid01Token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"volunteerUserId\":7}"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(40302));
+            mockMvc.perform(post("/api/v1/orders/" + otherGridPending.getId() + "/cancel")
+                            .header("Authorization", "Bearer " + grid01Token))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value(40302));
+        } finally {
+            if (createdTempOrder) {
+                orderMapper.deleteById(otherGridPending.getId());
+            }
+        }
+
+        // 3. 网格员对异常工单：无权资金终审(403)，过短核实说明被 Jakarta Validation 拦截(400)，合法说明追加留痕(200)
+        JsonNode gridReviews = wbData.path("reviewOrders");
+        if (gridReviews.isArray() && gridReviews.size() > 0) {
+            long reviewOrderId = gridReviews.get(0).path("orderId").asLong();
+            OrderAnomalyReview beforeRev = reviewMapper.selectOne(
+                    new LambdaQueryWrapper<OrderAnomalyReview>().eq(OrderAnomalyReview::getOrderId, reviewOrderId));
+            String origComment = beforeRev != null ? beforeRev.getReviewComment() : null;
+            try {
+                mockMvc.perform(post("/api/v1/admin/reviews/" + reviewOrderId + "/decide")
+                                .header("Authorization", "Bearer " + grid01Token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"decision\":\"APPROVED_ORIGINAL\",\"reviewComment\":\"越权终审测试\"}"))
+                        .andExpect(status().isForbidden());
+
+                mockMvc.perform(post("/api/v1/grid/reviews/" + reviewOrderId + "/field-note")
+                                .header("Authorization", "Bearer " + grid01Token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"fieldNote\":\"短\"}"))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.code").value(40001));
+
+                mockMvc.perform(post("/api/v1/grid/reviews/" + reviewOrderId + "/field-note")
+                                .header("Authorization", "Bearer " + grid01Token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"fieldNote\":\"已上门向老人核实确为定位信号短暂漂移，服务已如实完成\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.status").value("REVIEW_REQUIRED"));
+
+                mockMvc.perform(post("/api/v1/grid/reviews/" + reviewOrderId + "/field-note")
+                                .header("Authorization", "Bearer " + grid01Token)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"fieldNote\":\"补充电话回访家属确认无异议\"}"))
+                        .andExpect(status().isOk());
+
+                OrderAnomalyReview afterRev = reviewMapper.selectOne(
+                        new LambdaQueryWrapper<OrderAnomalyReview>().eq(OrderAnomalyReview::getOrderId, reviewOrderId));
+                assertNotNull(afterRev);
+                assertTrue(afterRev.getReviewComment().contains("定位信号短暂漂移"), "首次现场核实说明应保留");
+                assertTrue(afterRev.getReviewComment().contains("补充电话回访家属"), "二次补充说明应追加而非覆盖");
+            } finally {
+                if (beforeRev != null) {
+                    beforeRev.setReviewComment(origComment);
+                    reviewMapper.updateById(beforeRev);
+                }
+            }
+        }
+
+        // 4. 校验态势大屏近六个月趋势：完单状态口径与服务类目堆叠口径 100% 一致
+        MvcResult trendRes = mockMvc.perform(get("/api/v1/dashboard/order-trend?refresh=true")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode trend = objectMapper.readTree(trendRes.getResponse().getContentAsString(StandardCharsets.UTF_8)).path("data");
+        JsonNode months = trend.path("months");
+        JsonNode totals = trend.path("totalCounts");
+        JsonNode dones = trend.path("completedCounts");
+        JsonNode actives = trend.path("inProgressCounts");
+        JsonNode series = trend.path("series");
+        for (int i = 0; i < months.size(); i++) {
+            long total = totals.get(i).asLong();
+            long done = dones.get(i).asLong();
+            long active = actives.get(i).asLong();
+            assertEquals(total, done + active, "每月有效工单数应等于已完结+进行中");
+            long catSum = 0;
+            var fields = series.fields();
+            while (fields.hasNext()) {
+                catSum += fields.next().getValue().get(i).asLong();
+            }
+            assertEquals(total, catSum, "每月服务类目堆叠合计应与有效工单数 100% 一致");
+        }
+        System.out.println("[TEST_ROLE_SPLIT] 居委会大屏403隔离 / 管理员禁访工作台403 / 网格员跨网格40302 / 初核追加与校验 / 趋势口径一致 全部通过");
     }
 
     @FunctionalInterface

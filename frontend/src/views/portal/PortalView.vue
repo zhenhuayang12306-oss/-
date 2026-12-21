@@ -1,1055 +1,1247 @@
 <template>
-  <div class="portal-root" :class="{ 'is-reduced': reducedMotion }">
-    <!-- Fixed 16:9 multi-plane 2.5D parallax stage -->
-    <div class="stage-fixed" aria-label="时邻智慧社区居家养老互助平台展示">
-      <!-- Bar-free corner header: hidden at p = 0, revealed smoothly on scroll -->
-      <header
-        class="corner-header"
-        :class="{ 'is-visible': headerVisible, 'is-dark': onDarkScene }"
-        :aria-hidden="!headerVisible"
-      >
-        <a
-          href="#top"
-          class="wordmark"
-          :tabindex="headerVisible ? 0 : -1"
-          @click.prevent="scrollToProgress(0)"
-        >
-          时邻
+  <div class="portal-page">
+    <!-- 政务官网标准顶栏（借鉴全国养老服务信息平台 + 民政部官网） -->
+    <header class="gov-topbar">
+      <div class="gov-container topbar-inner">
+        <a href="#top" class="gov-brand">
+          <span class="brand-seal" aria-hidden="true">邻</span>
+          <div class="brand-text">
+            <strong>时邻 · 智慧社区居家养老互助平台</strong>
+            <span>面向街道办、社区居委会与居家老人家庭的一体化养老互助方案</span>
+          </div>
         </a>
-        <div class="corner-actions">
-          <button
-            type="button"
-            class="cta-ghost"
-            :tabindex="headerVisible ? 0 : -1"
-            @click="enterQuickRole('elder01')"
-          >
-            长辈极速体验
+
+        <nav class="gov-nav" aria-label="主导航">
+          <a href="#highlights">核心价值</a>
+          <a href="#topics">专题场景</a>
+          <a href="#roles">五角色协同</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="top-btn top-btn--care" @click="quickLogin('elder01')">
+            切换长辈体验版
           </button>
-          <button
-            type="button"
-            class="cta-solid"
-            :tabindex="headerVisible ? 0 : -1"
-            @click="goWorkspaceOrLogin"
-          >
+          <button type="button" class="top-btn" @click="guideOpen = true">
+            使用手册
+          </button>
+          <button type="button" class="top-btn top-btn--primary" @click="goWorkspaceOrLogin">
             {{ auth.isLoggedIn ? '进入工作台' : '登录系统' }}
           </button>
         </div>
-      </header>
+      </div>
+    </header>
 
-      <!-- ================================================================
-           SCENE 0: Opening Full-Bleed Cover with Z-Sandwiched Giant Title
-           ================================================================ -->
-      <section
-        class="scene-layer scene-cover"
-        :style="coverSectionStyle"
-        :aria-hidden="progress > 0.44"
-      >
-        <div class="overscan-frame">
-          <!-- z-scene: Architectural courtyard pavilion -->
-          <img
-            src="/assets/portal/scene-cover.jpg"
-            alt="阳光社区庭院与玻璃长亭"
-            class="plane-img plane-scene"
-            :style="coverSceneStyle"
-          />
-
-          <!-- z-mid: Monumental cover title sandwiched behind foreground pines -->
-          <div class="cover-title-layer" :style="coverTitleStyle">
-            <h1 class="cover-display">时邻</h1>
-            <p class="cover-sub">智慧社区居家养老互助与时间银行平台</p>
-            <div class="cover-cta-row">
-              <button type="button" class="cover-primary-btn" @click="goWorkspaceOrLogin">
-                {{ auth.isLoggedIn ? '进入工作台' : '进入系统' }}
-              </button>
+    <!-- 2.5D 滚轮驱动双幕穿梭视差序幕（Sticky 220vh 轨道：滚轮推动镜头穿过松枝飞入庭院，再切入邻里茶叙） -->
+    <section
+      id="top"
+      ref="cinemaTrackRef"
+      class="cinema-track"
+      @mousemove="onHeroPointerMove"
+      @mouseleave="onHeroPointerLeave"
+    >
+      <div class="cinema-sticky">
+        <div class="cinema-viewport">
+          <!-- ==================== 第一幕：阳光康养庭院 2.5D 三层穿插 ==================== -->
+          <div class="act-layer" :style="act1WrapStyle">
+            <!-- Plane 1: z-scene 远景康养庭院 -->
+            <div class="plane-mouse" :style="bgMouseStyle">
+              <img
+                src="/assets/portal/scene-cover.jpg"
+                alt="现代化智慧社区居家养老服务驿站庭院实景"
+                class="cinema-img"
+                :style="act1BgScrollStyle"
+              />
             </div>
-          </div>
 
-          <!-- z-near: Native RGBA foreground pine & camphor branches -->
-          <img
-            src="/assets/portal/layer-cover-fg.png"
-            alt=""
-            aria-hidden="true"
-            class="plane-img plane-near"
-            :style="coverNearStyle"
-          />
-        </div>
-      </section>
+            <div class="hero-scrim" aria-hidden="true"></div>
 
-      <!-- ================================================================
-           SCENE 1: Time Bank & Neighbor Mutual Aid (Clean Curtain Reveal)
-           ================================================================ -->
-      <section
-        class="scene-layer scene-story"
-        :style="storySectionStyle"
-        :aria-hidden="progress < 0.28 || progress > 0.80"
-      >
-        <div class="overscan-frame">
-          <img
-            src="/assets/portal/scene-timebank.jpg"
-            alt="年轻志愿者与长辈在明亮社区茶室交流"
-            class="plane-img plane-scene"
-            :style="storySceneStyle"
-          />
+            <!-- Plane 2: z-mid 巨型品牌字穿插在庭院与松枝之间 -->
+            <div class="plane-mouse plane-mid-wrap" :style="midMouseStyle" aria-hidden="true">
+              <div class="hero-z-watermark" :style="act1WatermarkScrollStyle">时邻</div>
+            </div>
 
-          <!-- Editorial copy pocket anchored cleanly over the right sunlit wall -->
-          <div class="story-copy-pocket" :style="storyCopyStyle">
-            <h2 class="story-heading">把邻里善意存进时间银行</h2>
-            <p class="story-body">
-              志愿者为高龄与独居长辈提供助餐、陪诊、保洁与代购服务，有效时长按难度折算为可流通时间币，并同步累计终身志愿荣誉工时。
-            </p>
-            <p class="story-body">
-              社区按失能等级发放月度公益补贴兜底冷启动，子女也可随时将志愿所得转赠父母，让互助在真实楼栋间持续循环。
-            </p>
+            <!-- Plane 3: z-near 原生 RGBA 透明松枝前景（滚轮推动急速放大推离镜头 + 反向鼠标视差） -->
+            <div class="plane-mouse plane-fg-wrap" :style="fgMouseStyle" aria-hidden="true">
+              <img
+                src="/assets/portal/layer-cover-fg.png"
+                alt=""
+                class="cinema-fg-img"
+                :style="act1FgScrollStyle"
+              />
+            </div>
 
-            <div class="story-facts num-tabular">
-              <div class="fact-col">
-                <strong>双指标单账本</strong>
-                <span>乐观锁事务与不可篡改流水</span>
-              </div>
-              <div class="fact-col">
-                <strong>离线四维派单</strong>
-                <span>距离、技能、评分与负载可解释打分</span>
-              </div>
-              <div class="fact-col">
-                <strong>分级隐私脱敏</strong>
-                <span>网格隔离与明文查阅强制审计</span>
+            <!-- 第一幕文字内容 -->
+            <div class="gov-container hero-inner" :style="act1CopyStyle">
+              <div class="hero-content">
+                <span class="hero-tag">智慧社区居家养老 · 时间银行与网格协同治理</span>
+                <h1>让社区每一位无手机高龄老人<br />都看得见、叫得应、有保障</h1>
+                <p class="hero-lead">
+                  专为街道办、居委会与民政养老驿站打造。以「无手机老人健康档案 + 时间银行双账本 + 居委会/网格员双岗分权 + 离线地理围栏风控」，低成本撬动社区邻里互助。
+                </p>
+                <div class="hero-cta">
+                  <a href="#roles" class="hero-btn hero-btn--primary">一键选择角色演示体验</a>
+                  <button type="button" class="hero-btn hero-btn--ghost" @click="guideOpen = true">
+                    查看新手操作指南
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- ================================================================
-           SCENE 2: Full-Screen Architectural Finale & Live Entry
-           ================================================================ -->
-      <section
-        class="scene-layer scene-finale"
-        :style="finaleSectionStyle"
-        :aria-hidden="progress < 0.64"
-      >
-        <img
-          src="/assets/portal/scene-cover.jpg"
-          alt=""
-          aria-hidden="true"
-          class="finale-ambient-img"
-          :style="finaleBgStyle"
-        />
-        <div class="finale-scrim"></div>
-
-        <div class="finale-inner" :style="finaleContentStyle">
-          <h2 class="finale-heading">一份健康档案，双端守护全社区</h2>
-          <p class="finale-sub">
-            居委会大屏统筹态势调度与异常复核，长辈、子女与志愿者在手机端两步完成预约与履约。
-          </p>
-
-          <div class="finale-switcher" role="tablist" aria-label="系统双端能力切换">
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="finaleTab === 'admin'"
-              :class="{ active: finaleTab === 'admin' }"
-              @click="finaleTab = 'admin'"
-            >
-              PC 社区治理端
-            </button>
-            <button
-              type="button"
-              role="tab"
-              :aria-selected="finaleTab === 'mobile'"
-              :class="{ active: finaleTab === 'mobile' }"
-              @click="finaleTab = 'mobile'"
-            >
-              长辈与志愿移动端
-            </button>
-          </div>
-
-          <div v-if="finaleTab === 'admin'" class="finale-grid">
-            <div class="finale-item">
-              <h3>态势感知大屏</h3>
-              <p>聚合老龄人口失能结构、网格工单热力与时间银行活跃度，支持深浅双主题一键切换。</p>
+          <!-- ==================== 第二幕：时间银行邻里茶叙（滚轮继续下划丝滑切入） ==================== -->
+          <div class="act-layer act-layer--2" :style="act2WrapStyle">
+            <div class="plane-mouse" :style="bgMouseStyle">
+              <img
+                src="/assets/portal/scene-timebank.jpg"
+                alt="社区志愿者与居家老人室内温情陪伴交流"
+                class="cinema-img cinema-img--act2"
+                :style="act2BgScrollStyle"
+              />
             </div>
-            <div class="finale-item">
-              <h3>无手机建档与审计</h3>
-              <p>网格员代建独立健康档案并开立时间账户，管理员申请查看明文强制留痕审计。</p>
-            </div>
-            <div class="finale-item">
-              <h3>异常风控人工复核</h3>
-              <p>地理围栏偏离、时长异常或低星评价自动暂停结算，凭水印现场照裁定入账。</p>
+            <div class="act2-scrim" aria-hidden="true"></div>
+
+            <div class="gov-container hero-inner act2-inner" :style="act2CopyStyle">
+              <div class="act2-content">
+                <span class="hero-tag">时间银行 · 存下今日志愿善意，兑换明日体面养老</span>
+                <h2>每一小时邻里陪伴<br />都被精准折算、透明留痕</h2>
+                <p class="hero-lead">
+                  年轻志愿者与子女通过助餐、陪诊、保洁积累可流通时间币与终身荣誉工时；可实时亲情转赠父母账户，也可凭 8 位核销码在社区爱心驿站兑换米面粮油。
+                </p>
+                <div class="hero-cta">
+                  <a href="#roles" class="hero-btn hero-btn--primary">立即进入五角色体验</a>
+                  <a href="#topics" class="hero-btn hero-btn--ghost">浏览四大落地场景</a>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div v-else class="finale-grid">
-            <div class="finale-item">
-              <h3>长辈大字关怀模式</h3>
-              <p>一键切换高对比大字号与超大触控热区，首页两步完成助餐、陪诊或保洁预约。</p>
+          <!-- 底部实时滚动进度条 + 跳过序幕按钮 -->
+          <div class="cinema-hud">
+            <div class="hud-progress-wrap">
+              <span class="hud-label">{{ scrollProgress < 0.5 ? '第一幕 · 步入康养社区' : '第二幕 · 邻里时间银行' }}</span>
+              <div class="hud-bar">
+                <div class="hud-fill" :style="{ transform: `scaleX(${Math.max(0.06, scrollProgress)})` }"></div>
+              </div>
+              <span class="hud-pct num-tabular">{{ Math.round(scrollProgress * 100) }}%</span>
             </div>
-            <div class="finale-item">
-              <h3>并发抢单与水印签出</h3>
-              <p>Redisson 分布式锁保障零超抢，上门签入校验楼栋围栏，完工照自动加盖时间与网格水印。</p>
-            </div>
-            <div class="finale-item">
-              <h3>亲情代办与驿站兑换</h3>
-              <p>支持子女兼任志愿者复合身份，远程代父母下单、实时转赠时间币并核销社区物资。</p>
-            </div>
+            <a href="#highlights" class="hud-skip">直达功能总览 ↓</a>
           </div>
-
-          <div class="finale-actions">
-            <button type="button" class="finale-primary-btn" @click="openQuickDialog">
-              一键选择角色登录
-            </button>
-            <button type="button" class="finale-secondary-btn" @click="$router.push('/login')">
-              前往账号登录页
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- Scroll height track driving p in [0, 1] -->
-    <div id="top" class="scroll-spacer" aria-hidden="true"></div>
-
-    <!-- Native <dialog> Quick Role Sign-in Modal -->
-    <dialog ref="dialogRef" class="quick-dialog" @click.self="closeQuickDialog">
-      <div class="dialog-sheet">
-        <div class="dialog-head">
-          <h3>选择演示身份进入系统</h3>
-          <button type="button" class="dialog-close" aria-label="关闭" @click="closeQuickDialog">×</button>
-        </div>
-        <p class="dialog-sub">所有演示账号均已预置真实社区档案、工单与时间银行账务数据，默认密码 123456。</p>
-
-        <div class="quick-role-list">
-          <button
-            v-for="r in quickRoles"
-            :key="r.username"
-            type="button"
-            class="quick-role-row"
-            :disabled="loggingInRole !== ''"
-            @click="enterQuickRole(r.username)"
-          >
-            <div>
-              <strong>{{ r.label }}</strong>
-              <span>{{ r.desc }}</span>
-            </div>
-            <span class="role-go">{{ loggingInRole === r.username ? '登录中...' : '进入' }}</span>
-          </button>
         </div>
       </div>
-    </dialog>
+    </section>
+
+    <!-- 采购价值四栏核验带（直击居委会采购决策者最关心的 4 件事） -->
+    <section id="highlights" class="proof-strip">
+      <div class="gov-container proof-grid">
+        <div class="proof-item">
+          <strong>无手机高龄零遗漏</strong>
+          <p>网格员上门建档并自动开通时间银行与月度公益补贴，子女与网格员双通道代客下单。</p>
+        </div>
+        <div class="proof-item">
+          <strong>居委会与网格员权责分明</strong>
+          <p>网格员包片核实与驿站核销，居委会管理员看全社区态势大屏并握有唯一资金终审权。</p>
+        </div>
+        <div class="proof-item">
+          <strong>时间银行财务级防双花</strong>
+          <p>时间币与终身荣誉工时双指标单账本，乐观锁事务加不可篡改流水，账目经得起审计。</p>
+        </div>
+        <div class="proof-item">
+          <strong>100% 离线零地图年费</strong>
+          <p>内置社区楼栋经纬度与 Haversine 四维可解释派单算法，不依赖外部收费地图 API。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 列经典官方“实景底图 + 醒目大字”专题横幅（借鉴民政部官网首页专题条） -->
+    <section id="topics" class="topics-section">
+      <div class="gov-container">
+        <div class="sec-head">
+          <div>
+            <h2>社区真实落地场景专题</h2>
+            <p>围绕居家养老高频刚需设计的四大业务闭环，点击卡片可直接进入对应角色体验</p>
+          </div>
+          <button type="button" class="sec-link-btn" @click="guideOpen = true">打开完整功能说明</button>
+        </div>
+
+        <div class="topic-grid">
+          <article class="topic-banner" @click="quickLogin('grid01')">
+            <img src="/assets/real/card-elder-home.jpg" alt="居家中国长辈室内日常交流实景" />
+            <div class="topic-scrim"></div>
+            <div class="topic-copy">
+              <span class="topic-pill">网格一线兜底</span>
+              <h3>无手机高龄老人建档与代办</h3>
+              <p>网格员包片管理 3 栋楼，上门采集档案、一键代下单，跨网信息自动脱敏保护。</p>
+            </div>
+          </article>
+
+          <article class="topic-banner" @click="quickLogin('zhang_family')">
+            <img src="/assets/real/card-family-care.jpg" alt="中国家庭三代同堂居民楼门口实景" />
+            <div class="topic-scrim"></div>
+            <div class="topic-copy">
+              <span class="topic-pill">代际互助循环</span>
+              <h3>时间银行双账本与亲情转赠</h3>
+              <p>子女兼任社区志愿者赚取时间币，可实时转赠父母抵扣服务或在爱心驿站兑换粮油。</p>
+            </div>
+          </article>
+
+          <article class="topic-banner" @click="quickLogin('vol01')">
+            <img src="/assets/portal/scene-timebank.jpg" alt="社区志愿者与居家老人室内温情陪伴交流" style="object-position: 28% center" />
+            <div class="topic-scrim"></div>
+            <div class="topic-copy">
+              <span class="topic-pill">防作弊履约</span>
+              <h3>高并发抢单与水印围栏签出</h3>
+              <p>Redisson 分布式锁杜绝超抢，上门签入校验楼栋围栏，完工现场照自动加盖时间网格水印。</p>
+            </div>
+          </article>
+
+          <article class="topic-banner" @click="quickLogin('admin')">
+            <img src="/assets/real/card-garden-care.jpg" alt="社区绿植庭院康养陪伴实景" />
+            <div class="topic-scrim"></div>
+            <div class="topic-copy">
+              <span class="topic-pill">居委会一网统管</span>
+              <h3>态势指挥大屏与异常终审</h3>
+              <p>4 网格 12 楼栋热力下钻、交互式照护画像环形图与红榜风控终审闭环，支持日光/夜间双模式。</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 五角色协同与一键演示体验区（让采购方 30 秒看懂每个人怎么用） -->
+    <section id="roles" class="roles-section">
+      <div class="gov-container">
+        <div class="sec-head">
+          <div>
+            <h2>五角色协同全景 · 一键免密演示体验</h2>
+            <p>所有演示账号均预置完整社区档案、真实工单与时间银行账务（统一密码 123456），进入后自动开启聚光灯新手引导</p>
+          </div>
+          <router-link to="/login" class="sec-link-btn">前往标准账号登录页</router-link>
+        </div>
+
+        <div class="roles-grid">
+          <article
+            v-for="r in demoRoles"
+            :key="r.username"
+            class="role-card"
+            role="button"
+            tabindex="0"
+            @click="quickLogin(r.username)"
+            @keydown.enter.prevent="quickLogin(r.username)"
+          >
+            <div class="role-card-top">
+              <span class="role-tag" :class="r.badgeClass">{{ r.scope }}</span>
+              <span class="role-account">{{ r.username }}</span>
+            </div>
+            <h3>{{ r.title }}</h3>
+            <p class="role-desc">{{ r.summary }}</p>
+            <ul class="role-steps">
+              <li v-for="(st, i) in r.highlights" :key="i">{{ st }}</li>
+            </ul>
+            <button
+              type="button"
+              class="role-enter-btn"
+              :disabled="loadingUser === r.username"
+              @click.stop="quickLogin(r.username)"
+            >
+              {{ loadingUser === r.username ? '正在登录...' : '以此身份一键体验' }}
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <footer class="gov-footer">
+      <div class="gov-container footer-inner">
+        <div>
+          <strong>时邻 · 智慧社区居家养老互助服务系统</strong>
+          <p>Spring Boot 3 + Vue 3 + MySQL 8 + Redis 7 · 支持 100% 离线部署与政务适老化改造</p>
+        </div>
+        <div class="footer-links">
+          <button type="button" class="footer-btn" @click="guideOpen = true">操作指引手册</button>
+          <router-link to="/login" class="footer-btn">统一登录入口</router-link>
+        </div>
+      </div>
+    </footer>
+
+    <GuideDrawer v-model="guideOpen" :show-replay-tour="false" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useElderCareStore } from '@/stores/elderCare'
+import { defaultHomeForAuth } from '@/router'
+import GuideDrawer from '@/components/GuideDrawer.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 const care = useElderCareStore()
 
-const progress = ref(0)
-const pointerX = ref(0)
-const pointerY = ref(0)
-const reducedMotion = ref(false)
-const finaleTab = ref<'admin' | 'mobile'>('admin')
-const dialogRef = ref<HTMLDialogElement | null>(null)
-const loggingInRole = ref('')
+const guideOpen = ref(false)
+const loadingUser = ref('')
 
-const quickRoles = [
-  { username: 'admin', label: '居委会管理员', desc: '老龄态势大屏、智能推荐派单、异常复核与明文审计' },
-  { username: 'grid01', label: '社区第一网格员', desc: '本网格明文可见、跨网格自动脱敏、无手机老人代理建档' },
-  { username: 'elder01', label: '长辈关怀模式老人', desc: '自动开启高对比大字界面，首页两步极速预约上门服务' },
-  { username: 'vol01', label: '五星社区志愿者', desc: '公海任务池抢单、围栏打卡签入、水印拍照签出与物资兑换' },
-  { username: 'zhang_family', label: '子女与志愿者复合身份', desc: '代绑定父母下单、志愿接单赚币与亲情代际转赠' }
-]
-
-const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v))
-const invLerp = (a: number, b: number, v: number) => clamp((v - a) / (b - a))
-const smooth = (t: number) => t * t * (3 - 2 * t)
-
-const headerVisible = computed(() => progress.value > 0.045)
-const onDarkScene = computed(() => progress.value > 0.72)
-
-// Scene 0 (Cover: p 0.00 -> 0.42)
-const coverSectionStyle = computed(() => {
-  const hidden = progress.value > 0.44
-  return {
-    visibility: (hidden ? 'hidden' : 'visible') as 'hidden' | 'visible',
-    pointerEvents: (progress.value > 0.32 ? 'none' : 'auto') as 'none' | 'auto'
-  }
-})
-
-const coverSceneStyle = computed(() => {
-  const t = invLerp(0, 0.42, progress.value)
-  const scale = reducedMotion.value ? 1.04 : 1.04 + t * 0.12
-  const ty = reducedMotion.value ? 0 : t * -3.5
-  const px = reducedMotion.value ? 0 : pointerX.value * -8
-  const py = reducedMotion.value ? 0 : pointerY.value * -5
-  return {
-    transform: `translate3d(${px}px, calc(${ty}% + ${py}px), 0) scale(${scale})`
-  }
-})
-
-const coverTitleStyle = computed(() => {
-  const t = smooth(invLerp(0.02, 0.28, progress.value))
-  const opacity = 1 - t
-  const ty = reducedMotion.value ? 0 : t * -42
-  const scale = reducedMotion.value ? 1 : 1 - t * 0.05
-  return {
-    opacity,
-    transform: `translate3d(0, ${ty}px, 0) scale(${scale})`
-  }
-})
-
-const coverNearStyle = computed(() => {
-  const t = smooth(invLerp(0, 0.36, progress.value))
-  // Outward tuck & scale forward so foreground pine clears 100% of viewport
-  const scale = reducedMotion.value ? 1.04 : 1.04 + t * 0.48
-  const ty = reducedMotion.value ? 0 : t * 26
-  const opacity = 1 - smooth(invLerp(0.24, 0.38, progress.value))
-  const px = reducedMotion.value ? 0 : pointerX.value * 22
-  const py = reducedMotion.value ? 0 : pointerY.value * 12
-  return {
-    opacity,
-    transform: `translate3d(${px}px, calc(${ty}% + ${py}px), 0) scale(${scale})`
-  }
-})
-
-// Scene 1 (Time Bank Story: p 0.30 -> 0.78)
-const storySectionStyle = computed(() => {
-  const p = progress.value
-  const visible = p >= 0.28 && p <= 0.80
-  const wipeIn = smooth(invLerp(0.30, 0.42, p))
-  const insetLeft = (1 - wipeIn) * 100
-  return {
-    visibility: (visible ? 'visible' : 'hidden') as 'visible' | 'hidden',
-    clipPath: `inset(0 0 0 ${insetLeft}%)`,
-    pointerEvents: (p >= 0.40 && p <= 0.70 ? 'auto' : 'none') as 'auto' | 'none'
-  }
-})
-
-const storySceneStyle = computed(() => {
-  const t = invLerp(0.30, 0.78, progress.value)
-  const scale = reducedMotion.value ? 1.06 : 1.08 - t * 0.05
-  const tx = reducedMotion.value ? 0 : (0.5 - t) * 2.5
-  const px = reducedMotion.value ? 0 : pointerX.value * -6
-  return {
-    transform: `translate3d(calc(${tx}% + ${px}px), 0, 0) scale(${scale})`
-  }
-})
-
-const storyCopyStyle = computed(() => {
-  const enter = smooth(invLerp(0.36, 0.46, progress.value))
-  const exit = smooth(invLerp(0.66, 0.74, progress.value))
-  const opacity = enter * (1 - exit)
-  const ty = reducedMotion.value ? 0 : (1 - enter) * 24 - exit * 20
-  return {
-    opacity,
-    transform: `translate3d(0, ${ty}px, 0)`
-  }
-})
-
-// Scene 2 (Architectural Finale: p 0.66 -> 1.00)
-const finaleSectionStyle = computed(() => {
-  const p = progress.value
-  const visible = p >= 0.64
-  const wipeIn = smooth(invLerp(0.66, 0.78, p))
-  const insetTop = (1 - wipeIn) * 100
-  return {
-    visibility: (visible ? 'visible' : 'hidden') as 'visible' | 'hidden',
-    clipPath: `inset(${insetTop}% 0 0 0)`,
-    pointerEvents: (p >= 0.74 ? 'auto' : 'none') as 'auto' | 'none'
-  }
-})
-
-const finaleBgStyle = computed(() => {
-  const t = invLerp(0.66, 1, progress.value)
-  const scale = reducedMotion.value ? 1.04 : 1.12 - t * 0.06
-  return {
-    transform: `scale(${scale})`
-  }
-})
-
-const finaleContentStyle = computed(() => {
-  const enter = smooth(invLerp(0.74, 0.85, progress.value))
-  const ty = reducedMotion.value ? 0 : (1 - enter) * 24
-  return {
-    opacity: enter,
-    transform: `translate3d(0, ${ty}px, 0)`
-  }
-})
+// 2.5D 滚轮驱动 + 鼠标景深视差状态（外层管鼠标偏移，内层管滚轮穿梭，彻底解耦零冲突）
+const cinemaTrackRef = ref<HTMLElement | null>(null)
+const scrollProgress = ref(0)
+const pointerTarget = { x: 0, y: 0 }
+const pointerSmooth = reactive({ x: 0, y: 0 })
 
 let rafId = 0
-let targetProgress = 0
-let isScreenshotMode = false
 
-function updateScroll() {
-  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-  targetProgress = clamp(window.scrollY / maxScroll)
-  if (isScreenshotMode || reducedMotion.value) {
-    progress.value = targetProgress
+function clamp01(v: number) {
+  return Math.max(0, Math.min(1, v))
+}
+
+function measureScrollProgress() {
+  const track = cinemaTrackRef.value
+  if (!track) return
+  const rect = track.getBoundingClientRect()
+  const stickyH = Math.max(1, window.innerHeight - 70)
+  const scrollable = Math.max(1, track.offsetHeight - stickyH)
+  const scrolled = 70 - rect.top
+  scrollProgress.value = clamp01(scrolled / scrollable)
+}
+
+function tickParallax() {
+  pointerSmooth.x += (pointerTarget.x - pointerSmooth.x) * 0.1
+  pointerSmooth.y += (pointerTarget.y - pointerSmooth.y) * 0.1
+  measureScrollProgress()
+  rafId = window.requestAnimationFrame(tickParallax)
+}
+
+function onHeroPointerMove(e: MouseEvent) {
+  const rect = cinemaTrackRef.value?.getBoundingClientRect()
+  if (!rect) return
+  pointerTarget.x = ((e.clientX - rect.left) / Math.max(1, rect.width) - 0.5) * 2
+  pointerTarget.y = ((e.clientY - Math.max(0, rect.top)) / Math.max(1, window.innerHeight) - 0.5) * 2
+}
+
+function onHeroPointerLeave() {
+  pointerTarget.x = 0
+  pointerTarget.y = 0
+}
+
+// 鼠标景深偏移（远景慢移、中景中移、近景松枝反向 2.5x 移）
+const bgMouseStyle = computed(() => ({
+  transform: `translate3d(${(-pointerSmooth.x * 16).toFixed(1)}px, ${(-pointerSmooth.y * 10).toFixed(1)}px, 0)`
+}))
+const midMouseStyle = computed(() => ({
+  transform: `translate3d(${(pointerSmooth.x * 22).toFixed(1)}px, ${(pointerSmooth.y * 12).toFixed(1)}px, 0)`
+}))
+const fgMouseStyle = computed(() => ({
+  transform: `translate3d(${(pointerSmooth.x * 42).toFixed(1)}px, ${(pointerSmooth.y * 24).toFixed(1)}px, 0)`
+}))
+
+// 第一幕滚轮穿梭（p: 0 -> 0.58，松枝大幅放大推离并柔焦，庭院拉近，文字上浮淡出）
+const act1T = computed(() => clamp01(scrollProgress.value / 0.58))
+const act1WrapStyle = computed(() => ({
+  opacity: scrollProgress.value < 0.72 ? 1 : clamp01(1 - (scrollProgress.value - 0.72) / 0.18),
+  pointerEvents: (scrollProgress.value < 0.5 ? 'auto' : 'none') as 'auto' | 'none'
+}))
+const act1BgScrollStyle = computed(() => {
+  const t = act1T.value
+  return {
+    transform: `scale(${(1.06 + t * 0.22).toFixed(3)}) translate3d(0, ${(t * -28).toFixed(1)}px, 0)`
   }
-}
-
-function tick() {
-  if (!isScreenshotMode && !reducedMotion.value) {
-    progress.value += (targetProgress - progress.value) * 0.14
-    if (Math.abs(targetProgress - progress.value) < 0.0004) {
-      progress.value = targetProgress
-    }
+})
+const act1WatermarkScrollStyle = computed(() => {
+  const t = act1T.value
+  return {
+    transform: `translate3d(0, ${(t * -90).toFixed(1)}px, 0) scale(${(1 + t * 0.18).toFixed(3)})`,
+    opacity: Number(Math.max(0, 0.26 - t * 0.26).toFixed(3))
   }
-  rafId = requestAnimationFrame(tick)
-}
+})
+const act1FgScrollStyle = computed(() => {
+  const t = act1T.value
+  const blurPx = t > 0.15 ? ((t - 0.15) * 8).toFixed(1) : '0'
+  return {
+    transform: `scale(${(1.04 + t * 0.68).toFixed(3)}) translate3d(0, ${(t * 95).toFixed(1)}px, 0)`,
+    opacity: Number(Math.max(0, 0.96 - t * 1.15).toFixed(3)),
+    filter: Number(blurPx) > 0.2 ? `blur(${blurPx}px)` : 'none'
+  }
+})
+const act1CopyStyle = computed(() => {
+  const t = clamp01(scrollProgress.value / 0.42)
+  return {
+    transform: `translate3d(0, ${(t * -60).toFixed(1)}px, 0)`,
+    opacity: Number(Math.max(0, 1 - t * 1.15).toFixed(3))
+  }
+})
 
-function onPointerMove(e: PointerEvent) {
-  if (e.pointerType !== 'mouse' || reducedMotion.value) return
-  pointerX.value = (e.clientX / window.innerWidth - 0.5) * 2
-  pointerY.value = (e.clientY / window.innerHeight - 0.5) * 2
-}
+// 第二幕滚轮切入（p: 0.45 -> 1.00，邻里茶叙自下而上剪裁揭幕 + 2.5D 景深缓退）
+const act2T = computed(() => clamp01((scrollProgress.value - 0.42) / 0.42))
+const act2WrapStyle = computed(() => {
+  const t = act2T.value
+  const clipTop = ((1 - t) * 100).toFixed(2)
+  return {
+    clipPath: `inset(${clipTop}% 0 0 0)`,
+    opacity: t > 0.01 ? 1 : 0,
+    pointerEvents: (t > 0.6 ? 'auto' : 'none') as 'auto' | 'none'
+  }
+})
+const act2BgScrollStyle = computed(() => {
+  const t = act2T.value
+  return {
+    transform: `scale(${(1.18 - t * 0.12).toFixed(3)}) translate3d(0, ${((1 - t) * 32).toFixed(1)}px, 0)`
+  }
+})
+const act2CopyStyle = computed(() => {
+  const t = clamp01((scrollProgress.value - 0.56) / 0.28)
+  return {
+    transform: `translate3d(0, ${((1 - t) * 36).toFixed(1)}px, 0)`,
+    opacity: Number(t.toFixed(3))
+  }
+})
 
-function scrollToProgress(p: number) {
-  const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-  window.scrollTo({ top: maxScroll * p, behavior: reducedMotion.value ? 'auto' : 'smooth' })
-}
+onMounted(() => {
+  measureScrollProgress()
+  rafId = window.requestAnimationFrame(tickParallax)
+})
+
+onBeforeUnmount(() => {
+  if (rafId) window.cancelAnimationFrame(rafId)
+})
+
+const demoRoles = [
+  {
+    username: 'admin',
+    title: '居委会管理员',
+    scope: '全社区统筹与终审',
+    badgeClass: 'is-blue',
+    summary: '面向全社区 4 网格统筹监管，掌管资金补贴、规则权重与异常风控唯一终审权。',
+    highlights: [
+      '直达全社区 Bento 动态态势大屏',
+      '结合网格员核实说明裁定异常工单',
+      '明文查阅老人敏感信息强制留痕审计'
+    ]
+  },
+  {
+    username: 'grid01',
+    title: '社区网格员',
+    scope: '锁定第一网格一线',
+    badgeClass: 'is-green',
+    summary: '包片负责第一网格 1–3 号楼，专注上门代建档、代下单、现场核实与驿站发物资。',
+    highlights: [
+      '直达专属「本网格一线工作台」',
+      '本网联系方式可见，跨网自动隔离脱敏',
+      '提交异常现场核实说明，无资金终审权'
+    ]
+  },
+  {
+    username: 'vol01',
+    title: '五星志愿者',
+    scope: '公海抢单与履约',
+    badgeClass: 'is-amber',
+    summary: '在移动端任务池并发安全抢单，上门完成地理围栏签入与水印现场照签出。',
+    highlights: [
+      '仅履约期间可见老人门牌与电话',
+      '服务时长自动折算可流通时间币',
+      '终身荣誉工时计入大屏志愿红榜'
+    ]
+  },
+  {
+    username: 'zhang_family',
+    title: '子女兼志愿者',
+    scope: '亲情代办复合身份',
+    badgeClass: 'is-blue',
+    summary: '既可帮家中无手机父母远程预约服务、验收现场照，也能做志愿把时间币转赠父母。',
+    highlights: [
+      '亲情绑定经审核后支持代父母下单',
+      '时间币实时亲情转赠父母独立账户',
+      '随时在手机端查验完工水印照片'
+    ]
+  },
+  {
+    username: 'elder01',
+    title: '居家老人（长辈版）',
+    scope: '大字高对比关怀端',
+    badgeClass: 'is-green',
+    summary: '默认开启超大字号、高对比、超大触控热区的「长辈关怀模式」，两步完成求助。',
+    highlights: [
+      '一键切换普通版 / 长辈大字关怀版',
+      '下单优先消耗月度社区公益补贴',
+      '简单直观查看服务进度与完工评价'
+    ]
+  }
+]
 
 function goWorkspaceOrLogin() {
   if (auth.isLoggedIn) {
-    router.push(auth.canAccessAdmin ? '/admin/dashboard' : '/m/home')
+    router.push(defaultHomeForAuth(auth))
   } else {
     router.push('/login')
   }
 }
 
-function openQuickDialog() {
-  dialogRef.value?.showModal()
-}
-
-function closeQuickDialog() {
-  dialogRef.value?.close()
-}
-
-async function enterQuickRole(username: string) {
-  loggingInRole.value = username
+async function quickLogin(username: string) {
+  loadingUser.value = username
   try {
     const res: any = await authApi.login({ username, password: '123456' })
     const { accessToken, user } = res.data
     auth.setSession(accessToken, user)
     care.setEnabled(!!user.elderCareMode, false)
-    closeQuickDialog()
-    ElMessage.success(`已进入系统，当前身份：${user.realName}`)
-    router.push(auth.canAccessAdmin ? '/admin/dashboard' : '/m/home')
+    ElMessage.success(`已切换为「${user.realName}」进入系统`)
+    router.push(defaultHomeForAuth(auth))
   } finally {
-    loggingInRole.value = ''
+    loadingUser.value = ''
   }
 }
-
-onMounted(() => {
-  const params = new URLSearchParams(window.location.search)
-  const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-  reducedMotion.value = mq.matches || params.get('reducedMotion') === '1'
-  isScreenshotMode = params.get('screenshot') === '1'
-
-  const forcedP = params.get('p')
-  if (forcedP !== null && !Number.isNaN(Number(forcedP))) {
-    const p = clamp(Number(forcedP))
-    targetProgress = p
-    progress.value = p
-    requestAnimationFrame(() => {
-      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
-      window.scrollTo(0, maxScroll * p)
-    })
-  } else {
-    updateScroll()
-  }
-
-  window.addEventListener('scroll', updateScroll, { passive: true })
-  window.addEventListener('pointermove', onPointerMove, { passive: true })
-  rafId = requestAnimationFrame(tick)
-
-  if (isScreenshotMode) {
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        document.body.id = 'screenshot-ready'
-      })
-    })
-  }
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('scroll', updateScroll)
-  window.removeEventListener('pointermove', onPointerMove)
-  cancelAnimationFrame(rafId)
-})
 </script>
 
 <style scoped>
-.portal-root {
-  position: relative;
-  width: 100%;
-  background: #0a1312;
-  color: var(--ink-primary);
-}
-
-.scroll-spacer {
-  height: 440vh;
-  width: 100%;
-}
-
-.stage-fixed {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100dvh;
-  overflow: hidden;
-  z-index: 1;
-}
-
-/* Minimal Bar-Free Corner Header (hidden at p = 0) */
-.corner-header {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 40;
-  padding: 24px 36px 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transition: opacity 220ms var(--ease-out), visibility 220ms var(--ease-out), color 220ms var(--ease-out);
-}
-
-.corner-header.is-visible {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.wordmark {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
+.portal-page {
+  min-height: 100vh;
+  background: #f4f7fb;
   color: #0f172a;
+}
+
+.gov-container {
+  width: 100%;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding-inline: 28px;
+}
+
+/* 顶部政务导航栏 */
+.gov-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #dbe4f0;
+  border-top: 3px solid #1e40af;
+}
+
+.topbar-inner {
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.gov-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   text-decoration: none;
+  color: inherit;
 }
 
-.corner-header.is-dark .wordmark {
-  color: #f4f7f6;
+.brand-seal {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #1e40af;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.corner-actions {
+.brand-text strong {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.brand-text span {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.gov-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.gov-nav a {
+  text-decoration: none;
+  color: #334155;
+  font-size: 14.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.gov-nav a:hover {
+  color: #1e40af;
+}
+
+.topbar-actions {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.cta-ghost {
+.top-btn {
   appearance: none;
-  border: 1px solid rgba(15, 23, 42, 0.22);
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(10px);
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
   color: #0f172a;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
-  padding: 9px 16px;
-  border-radius: 999px;
   cursor: pointer;
-  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+  white-space: nowrap;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
-.cta-ghost:hover {
-  background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.4);
+.top-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
 }
 
-.corner-header.is-dark .cta-ghost {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(244, 247, 246, 0.28);
-  color: #f4f7f6;
+.top-btn--care {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1d4ed8;
 }
 
-.corner-header.is-dark .cta-ghost:hover {
-  background: rgba(255, 255, 255, 0.16);
+.top-btn--care:hover {
+  background: #dbeafe;
 }
 
-.cta-solid {
-  appearance: none;
-  border: 1px solid #0c5a46;
-  background: #0c5a46;
-  color: #f8fafc;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 9px 18px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+.top-btn--primary {
+  background: #1e40af;
+  border-color: #1e40af;
+  color: #ffffff;
 }
 
-.cta-solid:hover {
-  background: #084334;
+.top-btn--primary:hover {
+  background: #1d4ed8;
 }
 
-.corner-header.is-dark .cta-solid {
-  background: #f4f7f6;
-  border-color: #f4f7f6;
-  color: #0a1312;
+/* 2.5D 滚轮驱动双幕穿梭视差舞台（Sticky 220vh 轨道） */
+.cinema-track {
+  position: relative;
+  height: 225vh;
+  background: #0f2347;
 }
 
-.corner-header.is-dark .cta-solid:hover {
-  background: #e2e8f0;
+.cinema-sticky {
+  position: sticky;
+  top: 70px;
+  height: calc(100vh - 70px);
+  min-height: 520px;
+  width: 100%;
 }
 
-/* Shared Scene Layer & Overscan Container */
-.scene-layer {
-  position: absolute;
-  inset: 0;
+.cinema-viewport {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
+  background: #0f2347;
 }
 
-.scene-cover {
-  z-index: 10;
-  background: #d8e2ec;
-}
-
-.scene-story {
-  z-index: 20;
-  background: #eceae4;
-}
-
-.scene-finale {
-  z-index: 30;
-  background: #0a1312;
-}
-
-.overscan-frame {
-  position: relative;
-  width: 100%;
-  height: 100%;
-}
-
-.plane-img {
+.act-layer {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  user-select: none;
+  display: flex;
+  align-items: center;
+  will-change: opacity, clip-path;
+}
+
+.act-layer--2 {
+  z-index: 8;
+}
+
+.plane-mouse {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  pointer-events: none;
   will-change: transform;
 }
 
-.plane-scene {
-  z-index: 1;
-}
-
-.plane-near {
-  z-index: 4;
-  object-position: center bottom;
-  pointer-events: none;
-}
-
-/* Scene 0: Z-Sandwiched Monumental Cover Title (z-index 3, behind z-near 4) */
-.cover-title-layer {
-  position: absolute;
+.plane-mid-wrap {
   z-index: 3;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  padding-top: clamp(3.6rem, 10dvh, 7.5rem);
-  padding-inline: 24px;
-  text-align: center;
-  will-change: transform, opacity;
 }
 
-.cover-display {
-  margin: 0;
-  font-size: clamp(4.6rem, min(13vw, 22dvh), 11.5rem);
-  font-weight: 900;
-  line-height: 0.94;
-  letter-spacing: -0.045em;
-  color: #0c1724;
+.plane-fg-wrap {
+  z-index: 4;
 }
 
-.cover-sub {
-  margin: clamp(12px, 2dvh, 22px) 0 0;
-  font-size: clamp(16px, min(1.8vw, 2.6dvh), 22px);
-  font-weight: 500;
-  color: #1e293b;
-  letter-spacing: 0.04em;
-  max-width: 34ch;
-}
-
-.cover-cta-row {
-  margin-top: clamp(18px, 3dvh, 30px);
-  position: relative;
-  z-index: 6;
-}
-
-.cover-primary-btn {
-  appearance: none;
-  border: none;
-  background: #0c5a46;
-  color: #f8fafc;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 13px 30px;
-  border-radius: 999px;
-  cursor: pointer;
-  box-shadow: 0 10px 28px rgba(12, 90, 70, 0.24);
-  transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
-}
-
-.cover-primary-btn:hover {
-  background: #084334;
-  transform: translateY(-1px);
-}
-
-/* Scene 1: Copy Pocket over Right Sunlit Wall */
-.story-copy-pocket {
-  position: absolute;
-  z-index: 5;
-  top: 50%;
-  right: clamp(28px, 6vw, 88px);
-  width: min(44vw, 560px);
-  transform: translateY(-50%);
-  padding: 20px 0;
-  color: #0f172a;
-}
-
-.story-heading {
-  margin: 0;
-  font-size: clamp(28px, min(3.4vw, 5.2dvh), 46px);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
-  color: #0f172a;
-}
-
-.story-body {
-  margin: 18px 0 0;
-  font-size: clamp(14.5px, 1.15vw, 16px);
-  line-height: 1.75;
-  color: #273449;
-  max-width: 46ch;
-}
-
-.story-facts {
-  margin-top: 32px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(15, 23, 42, 0.16);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.fact-col {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.fact-col strong {
-  font-size: 15px;
-  font-weight: 700;
-  color: #0c5a46;
-}
-
-.fact-col span {
-  font-size: 13px;
-  line-height: 1.5;
-  color: #475569;
-}
-
-/* Scene 2: Architectural Finale */
-.finale-ambient-img {
-  position: absolute;
-  inset: 0;
+.cinema-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  opacity: 0.2;
-  filter: saturate(0.55) contrast(1.08);
-  pointer-events: none;
+  object-position: center 62%;
+  will-change: transform;
 }
 
-.finale-scrim {
+.cinema-img--act2 {
+  object-position: 28% center;
+}
+
+.hero-scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(10, 19, 18, 0.92) 0%, rgba(10, 19, 18, 0.78) 55%, rgba(10, 19, 18, 0.94) 100%);
+  z-index: 2;
+  background: linear-gradient(
+    95deg,
+    rgba(13, 30, 66, 0.86) 0%,
+    rgba(18, 43, 94, 0.68) 46%,
+    rgba(15, 23, 42, 0.18) 100%
+  );
   pointer-events: none;
 }
 
-.finale-inner {
-  position: relative;
-  z-index: 4;
+.act2-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: linear-gradient(
+    265deg,
+    rgba(13, 30, 66, 0.90) 0%,
+    rgba(18, 43, 94, 0.72) 48%,
+    rgba(15, 23, 42, 0.14) 100%
+  );
+  pointer-events: none;
+}
+
+.hero-z-watermark {
+  position: absolute;
+  right: 8%;
+  bottom: 14%;
+  font-size: clamp(110px, 14vw, 200px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.26);
+  user-select: none;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.cinema-fg-img {
+  width: 100%;
   height: 100%;
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: clamp(72px, 11dvh, 110px) 32px 40px;
+  object-fit: cover;
+  object-position: center bottom;
+  will-change: transform, opacity, filter;
+}
+
+.hero-inner {
+  position: relative;
+  z-index: 5;
+  padding-block: 48px;
+  will-change: transform, opacity;
+}
+
+.act2-inner {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  color: #f4f7f6;
+  justify-content: flex-end;
 }
 
-.finale-heading {
+.act2-content {
+  max-width: 600px;
+  color: #ffffff;
+}
+
+.act2-content h2 {
   margin: 0;
-  font-size: clamp(30px, min(4vw, 6dvh), 54px);
+  font-size: clamp(28px, 3.4vw, 42px);
   font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.03em;
-  color: #f4f7f6;
+  line-height: 1.24;
+  color: #ffffff;
 }
 
-.finale-sub {
-  margin: 14px 0 0;
-  font-size: clamp(14.5px, 1.25vw, 17px);
-  line-height: 1.65;
-  color: #b7c4c1;
-  max-width: 56ch;
-}
-
-.finale-switcher {
-  margin-top: clamp(22px, 3.5dvh, 36px);
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 4px;
-  border-radius: 999px;
-  background: rgba(244, 247, 246, 0.08);
-  border: 1px solid rgba(244, 247, 246, 0.14);
-}
-
-.finale-switcher button {
-  appearance: none;
-  border: none;
-  background: transparent;
-  color: #b7c4c1;
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  padding: 8px 18px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
-}
-
-.finale-switcher button.active {
-  background: #f4f7f6;
-  color: #0a1312;
-}
-
-.finale-grid {
-  margin-top: clamp(20px, 3dvh, 32px);
-  padding-top: 24px;
-  border-top: 1px solid rgba(244, 247, 246, 0.14);
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 28px;
-}
-
-.finale-item h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-  color: #f4f7f6;
-}
-
-.finale-item p {
-  margin: 8px 0 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: #b7c4c1;
-}
-
-.finale-actions {
-  margin-top: clamp(24px, 4dvh, 42px);
+/* 底部 2.5D 视差进度 HUD */
+.cinema-hud {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 22px;
+  z-index: 12;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.hud-progress-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hud-bar {
+  width: 88px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+
+.hud-fill {
+  width: 100%;
+  height: 100%;
+  background: #60a5fa;
+  transform-origin: left center;
+}
+
+.hud-pct {
+  color: #93c5fd;
+  font-size: 12px;
+  min-width: 32px;
+  text-align: right;
+}
+
+.hud-skip {
+  pointer-events: auto;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.hud-skip:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.hero-content {
+  max-width: 680px;
+  color: #ffffff;
+}
+
+.hero-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 13px;
+  font-weight: 600;
+  color: #e0e7ff;
+  margin-bottom: 18px;
+}
+
+.hero-content h1 {
+  margin: 0;
+  font-size: clamp(30px, 3.6vw, 44px);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.hero-lead {
+  margin: 18px 0 0;
+  font-size: 16px;
+  line-height: 1.7;
+  color: #e2e8f0;
+}
+
+.hero-cta {
+  margin-top: 28px;
+  display: flex;
   gap: 14px;
   flex-wrap: wrap;
 }
 
-.finale-primary-btn {
+.hero-btn {
   appearance: none;
-  border: none;
-  background: #2bb58d;
-  color: #061410;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  padding: 0 24px;
+  border-radius: 10px;
   font-family: inherit;
   font-size: 15px;
   font-weight: 700;
-  padding: 13px 28px;
-  border-radius: 999px;
+  text-decoration: none;
   cursor: pointer;
-  transition: background-color 180ms var(--ease-out), transform 180ms var(--ease-out);
+  white-space: nowrap;
+  transition: transform 150ms ease, background-color 150ms ease;
 }
 
-.finale-primary-btn:hover {
-  background: #39c99f;
+.hero-btn--primary {
+  background: #ffffff;
+  color: #1e40af;
+  border: none;
+}
+
+.hero-btn--primary:hover {
+  background: #eff6ff;
   transform: translateY(-1px);
 }
 
-.finale-secondary-btn {
-  appearance: none;
-  border: 1px solid rgba(244, 247, 246, 0.28);
-  background: transparent;
-  color: #f4f7f6;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 12px 24px;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+.hero-btn--ghost {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
 }
 
-.finale-secondary-btn:hover {
-  background: rgba(244, 247, 246, 0.1);
-  border-color: rgba(244, 247, 246, 0.5);
+.hero-btn--ghost:hover {
+  background: rgba(255, 255, 255, 0.24);
 }
 
-/* Native Quick Role <dialog> */
-.quick-dialog {
-  border: none;
-  padding: 0;
-  background: transparent;
-  max-width: 520px;
-  width: calc(100% - 32px);
-}
-
-.quick-dialog::backdrop {
-  background: rgba(10, 19, 18, 0.58);
-  backdrop-filter: blur(6px);
-}
-
-.dialog-sheet {
+/* 采购核验四栏带 */
+.proof-strip {
   background: #ffffff;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 24px;
-  color: var(--ink-primary);
+  border-bottom: 1px solid #dbe4f0;
+  padding-block: 26px;
 }
 
-.dialog-head {
+.proof-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.proof-item {
+  border-left: 3px solid #1e40af;
+  padding-left: 14px;
+}
+
+.proof-item strong {
+  display: block;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.proof-item p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+/* 通用区块头 */
+.topics-section,
+.roles-section {
+  padding-block: 52px;
+}
+
+.roles-section {
+  background: #ffffff;
+  border-top: 1px solid #dbe4f0;
+}
+
+.sec-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.sec-head h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.sec-head p {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #475569;
+}
+
+.sec-link-btn {
+  appearance: none;
+  border: 1px solid #1e40af;
+  background: #ffffff;
+  color: #1e40af;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sec-link-btn:hover {
+  background: #eff6ff;
+}
+
+/* 4 列官方“实景底图 + 醒目大字”专题横幅 */
+.topic-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.topic-banner {
+  position: relative;
+  height: 290px;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  display: flex;
+  align-items: flex-end;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.topic-banner:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(30, 64, 175, 0.18);
+}
+
+.topic-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 350ms ease;
+}
+
+.topic-banner:hover img {
+  transform: scale(1.04);
+}
+
+.topic-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.08) 0%,
+    rgba(15, 23, 42, 0.45) 45%,
+    rgba(13, 30, 66, 0.92) 100%
+  );
+}
+
+.topic-copy {
+  position: relative;
+  z-index: 2;
+  padding: 20px;
+  color: #ffffff;
+}
+
+.topic-pill {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #ffffff;
+  margin-bottom: 8px;
+}
+
+.topic-copy h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.topic-copy p {
+  margin: 7px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #e2e8f0;
+}
+
+/* 五角色协同卡片 */
+.roles-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.role-card {
+  background: #f8fafc;
+  border: 1px solid #dbe4f0;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  cursor: pointer;
+  transition: border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.role-card:hover {
+  border-color: #1e40af;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(30, 64, 175, 0.08);
+}
+
+.role-card-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 6px;
 }
 
-.dialog-head h3 {
-  margin: 0;
-  font-size: 19px;
+.role-tag {
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+.role-tag.is-blue { background: #dbeafe; color: #1e40af; }
+.role-tag.is-green { background: #dcfce7; color: #166534; }
+.role-tag.is-amber { background: #fef3c7; color: #92400e; }
+
+.role-account {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  color: #64748b;
 }
 
-.dialog-close {
+.role-card h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.role-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.role-steps {
+  margin: 4px 0 0;
+  padding-left: 16px;
+  font-size: 12.5px;
+  color: #334155;
+  line-height: 1.65;
+  flex: 1;
+}
+
+.role-enter-btn {
   appearance: none;
-  border: none;
-  background: transparent;
-  font-size: 24px;
-  line-height: 1;
-  color: var(--ink-muted);
+  margin-top: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid #1e40af;
+  background: #1e40af;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  padding: 4px 8px;
+  transition: background-color 150ms ease;
 }
 
-.dialog-sub {
-  margin: 8px 0 18px;
-  font-size: 13.5px;
-  color: var(--ink-secondary);
+.role-enter-btn:hover {
+  background: #1d4ed8;
 }
 
-.quick-role-list {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--line);
+.role-enter-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.quick-role-row {
-  appearance: none;
-  border: none;
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  padding: 14px 4px;
-  text-align: left;
+/* 底部政务页脚 */
+.gov-footer {
+  background: #0f2347;
+  color: #cbd5e1;
+  padding-block: 28px;
+}
+
+.footer-inner {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: background-color 150ms var(--ease-out), padding-left 150ms var(--ease-out);
+  flex-wrap: wrap;
 }
 
-.quick-role-row:hover {
-  background: var(--bg-page);
-  padding-left: 10px;
-}
-
-.quick-role-row strong {
+.gov-footer strong {
   display: block;
   font-size: 15px;
-  color: var(--ink-primary);
+  color: #ffffff;
 }
 
-.quick-role-row span {
-  display: block;
+.gov-footer p {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
+.footer-links {
+  display: flex;
+  gap: 12px;
+}
+
+.footer-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: transparent;
+  color: #ffffff;
+  font-family: inherit;
   font-size: 13px;
-  color: var(--ink-muted);
-  margin-top: 2px;
-}
-
-.role-go {
-  font-size: 13.5px;
   font-weight: 600;
-  color: var(--accent) !important;
-  flex-shrink: 0;
+  padding: 7px 14px;
+  border-radius: 8px;
+  text-decoration: none;
+  cursor: pointer;
 }
 
-@media (max-width: 900px) {
-  .corner-header {
-    padding: 16px 18px 0;
+.footer-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 1180px) {
+  .proof-grid,
+  .topic-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .cta-ghost {
+  .roles-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gov-nav {
     display: none;
   }
-  .story-copy-pocket {
-    top: auto;
-    bottom: 24px;
-    right: 16px;
-    left: 16px;
-    width: auto;
-    transform: none;
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(12px);
-    border-radius: 14px;
-    padding: 20px;
-  }
-  .story-facts {
+}
+
+@media (max-width: 640px) {
+  .proof-grid,
+  .topic-grid,
+  .roles-grid {
     grid-template-columns: 1fr;
-    gap: 12px;
-    margin-top: 18px;
-    padding-top: 14px;
   }
-  .finale-inner {
-    padding: 76px 20px 28px;
-    justify-content: flex-start;
-    overflow-y: auto;
-  }
-  .finale-grid {
-    grid-template-columns: 1fr;
-    gap: 16px;
+  .brand-text span {
+    display: none;
   }
 }
 </style>

@@ -4,8 +4,8 @@ flowchart TB
 
     subgraph L1["1. 端侧表现层（Vue 3 + Vite + Pinia + Vue Router 单工程双端路由）"]
         direction LR
-        PC["PC 社区管理后台 (/admin/*)\nElement Plus + 动态权限菜单\n档案审核 / 智能派单 / 异常复核 / 参数调优"]
-        SCREEN["社区老龄态势感知大屏\nECharts 5 全屏可视化\n6 大核心老龄与工单监控面板"]
+        PC["PC 社区治理与一线后台 (/admin/*)\nElement Plus + 双岗分权菜单\n网格工作台 / 智能派单 / 异常双岗复核 / 算法雷达调优"]
+        SCREEN["居委会老龄态势感知大屏 (/admin/dashboard)\nECharts 5 口碑看板 + 交互 SVG + GSAP 动效\n6 大核心老龄与工单监控面板（ROLE_ADMIN 专属）"]
         H5["移动自适应 H5 (/m/*)\nVant 4 + 长辈关怀模式一键切换\n老人四大金刚区 / 子女代办 / 志愿者抢单打卡 / 网格员建档"]
     end
 
@@ -22,7 +22,7 @@ flowchart TB
         MOD_ELDER["养老档案与代理申报服务\n无手机老人建档与认领\n亲情绑定 / 三渠道下单 / 强审计明文查阅"]
         MOD_ORDER["服务撮合与履约风控服务\n公海抢单 / 智能推荐派单\n围栏打卡 / 水印凭证 / 评价与异常复核"]
         MOD_TB["时间银行账务与驿站服务\n双指标单账本 / 双轨冻结结算\n月度公益补贴 / 亲情转赠 / 驿站核销"]
-        MOD_DASH["态势感知与系统管理服务\nECharts 6 维聚合统计\n网格楼栋坐标 / 动态参数 / RBAC 维护"]
+        MOD_DASH["态势感知与双岗工作台服务\nDashboardService(7维聚合) + GridWorkbenchService(@Sensitive VO)\n网格楼栋坐标 / 动态参数 / RBAC 维护"]
     end
 
     subgraph L4["4. 核心技术引擎层"]

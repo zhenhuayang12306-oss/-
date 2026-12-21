@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-@Tag(name = "5. 老龄态势感知大屏")
+@Tag(name = "5. 老龄态势感知大屏（居委会管理员专属）")
 @RestController
 @RequestMapping("/api/v1/dashboard")
-@PreAuthorize("hasAnyRole('ADMIN', 'GRID_WORKER')")
+@PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class DashboardController {
 
@@ -59,5 +59,12 @@ public class DashboardController {
     public Result<Map<String, Object>> volunteerRank(
             @RequestParam(defaultValue = "false") boolean refresh) {
         return Result.success(dashboardService.getVolunteerRank(refresh));
+    }
+
+    @GetMapping("/live-alerts")
+    public Result<Map<String, Object>> liveAlerts(
+            @RequestParam(required = false) Long gridId,
+            @RequestParam(defaultValue = "false") boolean refresh) {
+        return Result.success(dashboardService.getLiveAlerts(gridId, refresh));
     }
 }

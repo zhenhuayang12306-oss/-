@@ -57,11 +57,12 @@ rectangle "智慧社区居家养老互助服务系统" {
         usecase "UC-12 公益补贴额度\n与驿站商品管理" as UC12
     }
 
-    package "模块四：社区老龄态势感知与后台管理" #FAF5FF {
+    package "模块四：社区老龄态势感知与双岗治理后台" #FAF5FF {
         usecase "UC-13 多角色 RBAC\n权限与用户管理" as UC13
         usecase "UC-14 敏感健康数据\n申请明文查阅(审计)" as UC14
         usecase "UC-15 推荐算法权重与\n网格经纬度配置" as UC15
-        usecase "UC-16 ECharts 社区老龄\n综合态势感知大屏" as UC16
+        usecase "UC-16 居委会老龄\n综合态势感知大屏" as UC16
+        usecase "UC-17 网格员一线工作台\n与异常现场核实上报" as UC17
     }
 }
 
@@ -85,7 +86,7 @@ Volunteer --> UC11
 GridWorker --> UC03
 GridWorker --> UC05
 GridWorker --> UC11
-GridWorker --> UC16
+GridWorker --> UC17
 
 Admin --> UC03
 Admin --> UC05

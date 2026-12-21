@@ -54,37 +54,37 @@ backend/src/main/java/com/eldercare/
     ├── elder/                           # 老人健康档案、无手机老人认领、亲情绑定、明文查阅强审计
     ├── order/                           # 三渠道下单、公海抢单(锁/事务分层)、智能推荐派单、打卡水印、评价与异常复核
     ├── timebank/                        # 双指标账务引擎、不可篡改流水、月度补贴定时任务、亲情转赠、爱心驿站兑换核销
-    └── dashboard/                       # ECharts 6 大态势感知聚合接口与短时缓存
+    └── dashboard/                       # 居委会态势大屏 7 维聚合(DashboardService) + 网格员专属一线工作台(GridWorkbenchService / GridWorkbenchVO @Sensitive)
 ```
 
 ### 2.2 前端双端路由与适老化工程规划（`frontend/`）
 
-前端采用单一 Vue 3 + Vite + TypeScript 工程，通过路由前缀与布局组件彻底隔离 PC 管理后台与移动适老化 H5：
+前端采用单一 Vue 3 + Vite + TypeScript 工程，彻底零外部 CDN 字体依赖（100% 离线答辩可用），通过路由前缀、布局组件与角色守卫隔离品牌门户、PC 统筹后台、PC 网格一线台与移动适老化 H5：
 
 ```text
 frontend/src/
-├── api/                                 # 按模块封装 Axios 接口（统一携带 JWT、处理 401/403/409/422 错误）
-├── stores/                              # Pinia 状态管理（authStore、elderCareStore、permissionStore）
-├── router/
-│   ├── index.ts                         # 全局路由守卫（JWT 登录态校验、按角色重定向 /admin 或 /m）
-│   ├── admin.ts                         # PC 端路由（/admin/*，Element Plus，支持按后端权限码动态挂载）
-│   └── mobile.ts                        # 移动 H5 路由（/m/*，Vant 4，含老人端/子女端/志愿者端/网格员代办）
+├── api/                                 # 统一 Axios 封装（JWT 拦截、401/403/409/422 语义提示）
+├── composables/                         # usePageMotion.ts（全站共享 GSAP 动效编排、动效开关持久化与长辈降级）
+├── stores/                              # Pinia 状态管理（authStore、elderCareStore）
+├── router/index.ts                      # 全局路由守卫（JWT 校验、strictAdmin 与 gridWorkerOnly 双岗隔离）
 ├── layouts/
-│   ├── AdminLayout.vue                  # PC 侧边栏 + 顶栏 + 面包屑（独立全屏路由承载 /admin/dashboard 大屏）
-│   └── MobileLayout.vue                 # 移动顶部切换“长辈关怀模式”条 + Vant Tabbar（最大宽度居中适配桌面演示）
+│   ├── AdminLayout.vue                  # PC 侧边栏（双岗分权菜单）+ 顶栏（动效开关/新手引导/手册）
+│   └── MobileLayout.vue                 # 移动顶部一键切换“长辈关怀模式”条 + Vant Tabbar
 ├── styles/
-│   ├── tokens.css                       # 默认视觉设计 Token
-│   └── elder-care.css                   # 长辈关怀模式 CSS 变量覆盖（html[data-theme="elder-care"]）
+│   ├── tokens.css                       # 统一政务蓝 (#1E40AF) + 语义状态色设计 Token
+│   ├── elder-care.css                   # 长辈关怀模式 CSS 变量覆盖（html[data-theme="elder-care"]，单栏超大按钮）
+│   └── hallmark/tokens.css              # 态势大屏日光政务 / 夜间指挥双模式变量 Token
 ├── views/
-│   ├── auth/                            # 统一登录页（支持快速演示角色切换提示）
-│   ├── admin/                           # 态势大屏、档案管理(含明文查阅弹窗)、调度派单、异常复核、时间银行与驿站、RBAC与参数
-│   └── mobile/                          # 老人四大金刚区首页、子女代办与亲情转赠、志愿者公海抢单与打卡、网格员上门建档
-└── components/                          # 通用组件（RecommendScoreChart 推荐雷达/柱状明细、WatermarkUploader、GeoMockSwitch）
+│   ├── portal/                          # 品牌门户首页（2.5D 滚屏视差剧场 + 角色直达入口）
+│   ├── auth/                            # 统一登录页（2.5D 景深交互 + 角色一键演示账号填充）
+│   ├── admin/                           # 态势大屏(ECharts 5 + 交互 SVG)、网格员一线工作台、老人档案、工单调度、异常复核、时间银行、算法雷达配置
+│   └── mobile/                          # 老人四大金刚区首页、子女代办与亲情转赠、志愿者公海抢单与打卡、时间存折与个人中心
+└── components/                          # ProductTour.vue（视口防裁切分步漫游导览）、GuideDrawer.vue（交互使用手册）
 ```
 
 **长辈关怀模式实现机制**：
 - 切换按钮绑定 `elderCareStore.toggle()`，同步更新 `document.documentElement.dataset.theme = 'elder-care'`、写入 `localStorage` 并异步调用 `PATCH /api/v1/auth/me/care-mode` 持久化到 `sys_user.elder_care_mode`。
-- 启用后 CSS 变量全局生效：基础正文 `--font-size-base: 20px`、标题 `--font-size-title: 26px`、主操作按钮最小高度 `--btn-height-primary: 56px`、文字与背景采用高对比度配色（深炭黑 `#111827` 配纯白 `#FFFFFF`，主操作高对比深蓝 `#0F4C81` 配白字，对比度均超过 7:1），且首页强制收敛为“助餐、助医、助洁、代购”四大高频大卡片，实现 2 步完成下单。
+- 启用后 CSS 变量与适老化规则全局生效：基础正文 `20px`、标题 `26px`、主操作按钮最小高度 `56px`、四大高频服务卡片切换为**单栏超大触控按钮布局（`grid-template-columns: 1fr`）**，高对比深炭墨 `#090D14` 配纯白 `#FFFFFF`（对比度 > 16:1），同时自动停用闪烁与弹跳动效，保证高龄阅读零眩晕与 2 步完成下单。
 
 ---
 

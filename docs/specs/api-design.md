@@ -166,11 +166,11 @@
 | 方法 | 路径 | 权限要求 | 脱敏策略 | 功能说明 |
 | :--- | :--- | :--- | :--- | :--- |
 | `POST` | `/api/v1/orders` | `ROLE_ELDER`, `ROLE_FAMILY`, `ROLE_GRID_WORKER`, `ROLE_ADMIN` | — | 三渠道统一提报工单（自动按 `orderChannel` 校验亲情绑定或网格权限，优先冻结公益补贴、不足冻结时间币） |
-| `POST` | `/api/v1/orders/{id}/cancel` | 发起人 / `ROLE_ADMIN` / `ROLE_GRID_WORKER` | — | `PENDING` 状态下取消工单，原路解冻补贴与时间币 |
-| `GET` | `/api/v1/orders/pool` | `ROLE_VOLUNTEER` | **强制脱敏**（仅展示楼栋区位，隐去电话与室号） | 分页查询社区公海待接单任务池（按紧急度与发布时间排序） |
+| `POST` | `/api/v1/orders/{id}/cancel` | 发起人 / `ROLE_ADMIN` / `ROLE_GRID_WORKER`（限本网格） | — | `PENDING` 状态下取消工单，原路解冻补贴与时间币；网格员跨网格取消返回 `40302` |
+| `GET` | `/api/v1/orders/pool` | `ROLE_VOLUNTEER`, `ROLE_ADMIN`, `ROLE_GRID_WORKER` | **强制脱敏**（仅展示楼栋区位，隐去电话与室号） | 分页查询社区公海待接单任务池（按紧急度与发布时间排序） |
 | `POST` | `/api/v1/orders/{id}/grab` | `ROLE_VOLUNTEER` | — | **公海高并发抢单**（Redisson 分布式锁外层 + 事务内校验在途上限与数据库乐观锁） |
-| `GET` | `/api/v1/orders/{id}/recommend-volunteers` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | — | **多属性加权智能推荐派单候选榜单**（返回 Haversine 距离及 4 维度可解释打分明细） |
-| `POST` | `/api/v1/orders/{id}/dispatch` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | — | 调度员确认指派目标志愿者，工单流转至 `ACCEPTED` 并保存打分明细快照 |
+| `GET` | `/api/v1/orders/{id}/recommend-volunteers` | `ROLE_ADMIN`, `ROLE_GRID_WORKER`（限本网格） | — | **多属性加权智能推荐派单候选榜单**（返回 Haversine 距离及 4 维度可解释打分明细；网格员跨网格拦截 `40302`） |
+| `POST` | `/api/v1/orders/{id}/dispatch` | `ROLE_ADMIN`, `ROLE_GRID_WORKER`（限本网格） | — | 调度员确认指派目标志愿者，工单流转至 `ACCEPTED` 并保存打分明细快照；网格员跨网格拦截 `40302` |
 | `GET` | `/api/v1/orders/{id}` | 相关参与方 / 网格员 / 管理员 | **动态脱敏**：志愿者仅在本单 `ACCEPTED`/`IN_SERVICE` 期间可见电话与室号 | 查询工单全链路详情（含打卡日志、水印照片、评价与风控状态） |
 | `GET` | `/api/v1/orders/my` | 已登录 | 按角色动态脱敏 | 分页查询“我的工单”（老人/子女看需求单、志愿者看接单履约单） |
 
@@ -227,7 +227,8 @@
 | `POST` | `/api/v1/orders/{id}/evaluate` | `ROLE_ELDER`, `ROLE_FAMILY`, `ROLE_GRID_WORKER` | 提交 1~5 星评分、评语或主动申诉；同步触发三类风控校验（正常直通 `COMPLETED` 自动结算，异常拦截至 `REVIEW_REQUIRED`） |
 | `POST` | `/api/v1/orders/{id}/volunteer-feedback` | `ROLE_VOLUNTEER`（本单接单人） | 志愿者补充提交老人现场状态反馈备注 |
 | `GET` | `/api/v1/admin/reviews` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | 分页查询异常待复核及历史已复核工单队列 |
-| `POST` | `/api/v1/admin/reviews/{orderId}/decide` | `ROLE_ADMIN` | 居委会管理员做出复核裁定（`APPROVED_ORIGINAL` / `APPROVED_ADJUSTED` / `REJECTED`），驱动结算或原路退款并记违约 |
+| `POST` | `/api/v1/grid/reviews/{orderId}/field-note` | `ROLE_GRID_WORKER`（限本网格）, `ROLE_ADMIN` | 网格员对归属本网格的 `REVIEW_REQUIRED` 异常工单提交一线现场核实说明（`@Size(4..420)` 校验，多次提交追加留痕不覆盖，仅记录初核意见供管理员终审，不放行资金） |
+| `POST` | `/api/v1/admin/reviews/{orderId}/decide` | `ROLE_ADMIN` | 居委会管理员做出复核裁定（`APPROVED_ORIGINAL` / `APPROVED_ADJUSTED` / `REJECTED`），完整保留已有网格员现场核实轨迹并追加 `[居委会终审]` 意见，驱动结算或原路退款并记违约 |
 
 **示例：`POST /api/v1/orders/{id}/check-out` 请求**
 ```json
@@ -261,15 +262,17 @@
 
 ---
 
-### 2.7 模块七：社区老龄态势感知大屏（ECharts 6 大组件）
+### 2.7 模块七：社区老龄态势感知指挥屏与网格员一线工作台（角色彻底分权）
 
-| 方法 | 路径 | 权限要求 | 缓存策略 | 对应大屏可视化组件 |
+| 方法 | 路径 | 权限要求 | 缓存策略 | 对应可视化与业务场景 |
 | :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/dashboard/overview` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 顶部 4 大 KPI（在册老人数、累计完单数、平均接单响应分钟、全社区流通时间币总量） |
-| `GET` | `/api/v1/dashboard/elder-structure` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 老龄人口结构分布（普通高龄/独居/半失能/全失能占比 + 60-69/70-79/80+ 年龄段分布） |
-| `GET` | `/api/v1/dashboard/order-trend` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 近 6 个月助餐/助医/助洁/代购工单量堆叠柱图与完单率折线双轴数据 |
-| `GET` | `/api/v1/dashboard/grid-heatmap` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 各社区网格中心经纬度、在册老人数与工单密度气泡/热力分布数据 |
-| `GET` | `/api/v1/dashboard/sla-metrics` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 平均接单响应时间、准时履约率、异常工单拦截率与星级满意度分布 |
-| `GET` | `/api/v1/dashboard/volunteer-rank` | `ROLE_ADMIN`, `ROLE_GRID_WORKER` | Redis 60s | 时间银行 Top 10 明星志愿者（按 `total_volunteer_hours` 降序）及社区代际转赠总额/笔数统计 |
+| `GET` | `/api/v1/dashboard/overview` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：顶部 4 列可行动 KPI 带（在册/重点老人数、公海待接单、异常风控待复核、时间银行流通量与志愿工时） |
+| `GET` | `/api/v1/dashboard/elder-structure` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：老龄照护分级与高龄年龄段分布（驱动交互式 SVG 环形图与档案带参下钻） |
+| `GET` | `/api/v1/dashboard/order-trend` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：近 6 个月有效服务量与完单率双视角走势（剔除已取消/驳回单，保障状态与 5 类目 `series`/`categoryTotals` 口径 100% 一致） |
+| `GET` | `/api/v1/dashboard/grid-heatmap` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：社区四网格与 12 楼栋离线热力空间矩阵（支持点击下钻） |
+| `GET` | `/api/v1/dashboard/live-alerts` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：实时待办与风控预警自动巡航动态（严格脱敏姓氏与楼栋，支持直达处置） |
+| `GET` | `/api/v1/dashboard/sla-metrics` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：平均接单响应时间、准时履约率、异常工单拦截率及 5星–1星分布（驱动 **ECharts 5** 服务口碑柱状图） |
+| `GET` | `/api/v1/dashboard/volunteer-rank` | **`ROLE_ADMIN`** | Redis 60s | 居委会管理员专属：中国红志愿互助红榜（含星级、完单数、累计荣誉工时）及社区亲情代际转赠统计 |
+| `GET` | `/api/v1/grid/workbench` | **`ROLE_GRID_WORKER`** | 实时聚合 | **网格员专属一线工作台**（严禁管理员访问以防绕过 `@Sensitive` 明文审计）：强制锁定当前网格员 `gridId`（Fail-Closed），通过强类型 `GridWorkbenchVO` 返回本网格 3 栋楼概况、待接工单、待核实异常单、重点巡访老人与真实 `PENDING_VERIFY` 驿站待核销数 |
 
-> 注：以上所有大屏接口均支持可选查询参数 `gridId`（网格筛选）与 `refresh=true`（强制穿透缓存实时重算），网格员调用时可默认聚焦所属网格或查看全社区脱敏汇总。
+> 注：`/api/v1/dashboard/**` 仅对 `ROLE_ADMIN` 开放，`/api/v1/grid/workbench` 仅对 `ROLE_GRID_WORKER` 开放，前后端路由与方法鉴权双层隔离，彻底实现“居委会统筹终审 + 网格员包片核实”双岗分权与零审计绕过。

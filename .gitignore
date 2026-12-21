@@ -35,3 +35,4 @@ application-local.yml
 
 # Rendered Diagram Exports (keep source .puml/.mmd tracked)
 docs/diagrams/out/
+.hallmark/

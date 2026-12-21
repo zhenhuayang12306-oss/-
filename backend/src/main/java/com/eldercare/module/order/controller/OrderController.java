@@ -10,6 +10,7 @@ import com.eldercare.module.order.entity.OrderFulfillmentLog;
 import com.eldercare.module.order.service.OrderService;
 import com.eldercare.module.order.service.RecommendDispatchService;
 import com.eldercare.module.order.vo.ServiceOrderVO;
+import com.eldercare.security.LoginUser;
 import com.eldercare.security.SecurityUtils;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -77,7 +79,8 @@ public class OrderController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Long gridId,
             @RequestParam(required = false) String keyword) {
-        return Result.success(orderService.listAllOrders(pageNum, pageSize, status, gridId, keyword));
+        Long scopedGridId = resolveScopedGridId(SecurityUtils.currentUser(), gridId);
+        return Result.success(orderService.listAllOrders(pageNum, pageSize, status, scopedGridId, keyword));
     }
 
     @GetMapping("/orders/my")
@@ -104,14 +107,14 @@ public class OrderController {
     @GetMapping("/orders/{id}/recommend-volunteers")
     @PreAuthorize("hasAnyRole('ADMIN', 'GRID_WORKER')")
     public Result<Map<String, Object>> recommendVolunteers(@PathVariable Long id) {
-        return Result.success(recommendDispatchService.recommendForOrder(id));
+        return Result.success(recommendDispatchService.recommendForOrder(id, SecurityUtils.currentUser()));
     }
 
     @PostMapping("/orders/{id}/dispatch")
     @PreAuthorize("hasAnyRole('ADMIN', 'GRID_WORKER')")
     public Result<ServiceOrderVO> dispatchOrder(@PathVariable Long id, @Valid @RequestBody DispatchRequest req) {
         return Result.success("智能派单指派成功",
-                orderService.dispatchOrder(id, req.getVolunteerUserId(), req.getScoreSnapshot()));
+                orderService.dispatchOrder(id, req.getVolunteerUserId(), req.getScoreSnapshot(), SecurityUtils.currentUser()));
     }
 
     @PostMapping("/files/watermark-upload")
@@ -183,7 +186,29 @@ public class OrderController {
             @RequestParam(required = false) String decision,
             @RequestParam(defaultValue = "1") long pageNum,
             @RequestParam(defaultValue = "15") long pageSize) {
-        return Result.success(orderService.listAnomalyReviews(decision, pageNum, pageSize));
+        Long scopedGridId = resolveScopedGridId(SecurityUtils.currentUser(), null);
+        return Result.success(orderService.listAnomalyReviews(decision, scopedGridId, pageNum, pageSize));
+    }
+
+    /**
+     * 网格员网格作用域解析（Fail-Closed：未绑定归属网格的网格员直接拒绝访问）
+     */
+    private Long resolveScopedGridId(LoginUser user, Long requestedGridId) {
+        if (user.hasRole("ROLE_GRID_WORKER") && !user.hasRole("ROLE_ADMIN")) {
+            if (user.getGridId() == null) {
+                throw new BusinessException(ErrorCode.GRID_SCOPE_DENIED, "当前网格员账号未绑定归属社区网格");
+            }
+            return user.getGridId();
+        }
+        return requestedGridId;
+    }
+
+    @PostMapping("/grid/reviews/{orderId}/field-note")
+    @PreAuthorize("hasAnyRole('GRID_WORKER', 'ADMIN')")
+    public Result<ServiceOrderVO> submitFieldNote(@PathVariable Long orderId,
+                                                  @Valid @RequestBody FieldNoteRequest req) {
+        return Result.success("现场核实说明已上报居委会管理员，等待终审裁定",
+                orderService.submitGridFieldNote(orderId, req.getFieldNote(), SecurityUtils.currentUser()));
     }
 
     @PostMapping("/admin/reviews/{orderId}/decide")
@@ -242,6 +267,13 @@ public class OrderController {
         private String elderComment;
         private boolean complaint;
         private String complaintReason;
+    }
+
+    @Data
+    public static class FieldNoteRequest {
+        @NotBlank(message = "请填写现场核实说明")
+        @Size(min = 4, max = 420, message = "现场核实说明需为 4~420 个字")
+        private String fieldNote;
     }
 
     @Data

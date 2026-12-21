@@ -1,9 +1,9 @@
 # 系统测试与性能分析报告
 
 **项目名称**：基于 Spring Boot 3 的智慧社区居家养老互助服务系统  
-**文档版本**：v1.0（实测基线）  
+**文档版本**：v1.1（全量回归实测基线）  
 **对应论文章节**：第 6 章 系统测试与性能分析  
-**执行命令**：`cd backend && .\mvnw.cmd test`（13/13 用例 100% 通过，总耗时 14.86s）
+**执行命令**：`cd backend && .\mvnw.cmd clean test package`（**15/15 用例 100% 通过**，0 失败 / 0 错误，总耗时 25.06s）
 
 ---
 
@@ -33,6 +33,8 @@
 | `TC-06` | `SecurityAndWorkflowIntegrationTest` | 匿名请求拦截 `401`、志愿者越权访问配置拦截 `403`、退出登录 JWT 写入 Redis 黑名单拦截 `40102` | ✅ 通过 |
 | `TC-07` | `SecurityAndWorkflowIntegrationTest` | 真实 HTTP 过滤链下的管理员脱敏、事由 <4 字拦截 `400`、合法事由放行明文并写 `sensitive_audit_log`、网格员同网/跨网隔离 | ✅ 通过 |
 | `TC-08` | `SecurityAndWorkflowIntegrationTest` | 双轨冻结下单→接单前取消原路退回（公益补贴 0 泄露至时间币）；超距 530m 打卡→5星评价仍触发 `GEOFENCE_EXCEED` 自动拦截至 `REVIEW_REQUIRED`→管理员驳回原路退款并给志愿者 `violation_count + 1` | ✅ 通过 |
+| `TC-09` | `SecurityAndWorkflowIntegrationTest` | 越权深度防护：纯志愿者跨读他人老人档案/时间账户 `403`、借 `ELDER_SELF` 代下单 `403`、自评自结拦截 `403`；Actuator 健康探针与 OpenAPI 3 文档放行 `200` | ✅ 通过 |
+| `TC-10` | `SecurityAndWorkflowIntegrationTest` | 居委会管理员与网格员双岗彻底分权：网格员访问态势大屏 `403`、管理员访问网格工作台 `403`（防审计绕过）、工作台返回真实 `PENDING_VERIFY` 待核销数、网格员跨网格推荐/派单/取消拦截 `40302`、核实说明 `@Size` 校验 `40001` 与多次追加留痕、大屏近 6 月趋势双视角口径 100% 一致 | ✅ 通过 |
 
 ---
 
@@ -97,10 +99,10 @@ xychart-beta
 | 接口名称 | 接口路径 | 实测平均耗时 | NFR-04 指标上限 | 达标情况 |
 | :--- | :--- | :---: | :---: | :---: |
 | 老人健康档案分页查询（含动态脱敏） | `GET /api/v1/elders?pageNum=1&pageSize=15` | **9 ms** | < 300 ms | ✅ 远优于指标 |
-| 社区公海任务池查询 | `GET /api/v1/orders/pool?pageNum=1&pageSize=15` | **11 ms** | < 300 ms | ✅ 远优于指标 |
+| 社区公海任务池查询 | `GET /api/v1/orders/pool?pageNum=1&pageSize=15` | **6 ms** | < 300 ms | ✅ 远优于指标 |
 | 智能推荐派单接口（含 Haversine 计算） | `GET /api/v1/orders/{id}/recommend-volunteers` | **10 ms** | < 200 ms | ✅ 远优于指标 |
-| 态势感知大屏 KPI（冷查询 `refresh=true`） | `GET /api/v1/dashboard/overview?refresh=true` | **13 ms** | < 500 ms | ✅ 远优于指标 |
-| 态势感知大屏 KPI（Redis 缓存命中） | `GET /api/v1/dashboard/overview?refresh=false` | **2 ms** | < 500 ms | ✅ **提速 6.5 倍** |
+| 态势感知大屏 KPI（冷查询 `refresh=true`） | `GET /api/v1/dashboard/overview?refresh=true` | **8 ms** | < 500 ms | ✅ 远优于指标 |
+| 态势感知大屏 KPI（Redis 缓存命中） | `GET /api/v1/dashboard/overview?refresh=false` | **3 ms** | < 500 ms | ✅ **提速 2.7 倍** |
 
 ---
 
@@ -111,5 +113,5 @@ xychart-beta
 | **NFR-01** | 50~100 并发抢单零超抢、并发账务零超扣、总账与明细 100% 平衡 | ✅ 50/100 线程均严格 1 成功 0 超抢；并发转赠与驿站兑换 0 超扣、流水 100% 对平 |
 | **NFR-02** | BCrypt 加密、JWT 退出黑名单、分级动态脱敏与明文审计 100% 留痕 | ✅ 匿名 401、越权 403、退出黑名单 40102、管理员审计落库与网格员跨网隔离全通过 |
 | **NFR-03** | 移动端 375~430px 适配、长辈模式正文 ≥20px、主按钮 ≥56px、下单 ≤3 步 | ✅ 已实现 `elder-care.css` 主题变量（正文 20px、标题 26px、按钮 58px、高对比度）及 2 步快捷下单 |
-| **NFR-04** | 常规查询 <300ms、推荐算法 <200ms、大屏聚合 <500ms | ✅ 常规 9~11ms、推荐接口 10ms（纯算法 0.23ms）、大屏冷 13ms / Redis 热 2ms |
+| **NFR-04** | 常规查询 <300ms、推荐算法 <200ms、大屏聚合 <500ms | ✅ 常规 6~9ms、推荐接口 10ms（纯算法 0.23ms）、大屏冷 8ms / Redis 热 3ms |
 | **NFR-05** | 零收费外部 API 依赖、100+ 老人 / 20+ 志愿者 / 6 个月离线演示数据 | ✅ 离线 Haversine + 本地 `Graphics2D` 水印 + 105 老人 / 22 志愿者 / 124 工单开箱即用 |

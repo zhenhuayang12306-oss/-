@@ -1,6 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
+export function defaultHomeForAuth(auth: ReturnType<typeof useAuthStore>) {
+  if (auth.isAdmin) return '/admin/dashboard'
+  if (auth.isGridWorker) return '/admin/grid-workbench'
+  return '/m/home'
+}
+
 const router = createRouter({
   history: createWebHistory(),
   scrollBehavior() {
@@ -14,7 +20,7 @@ const router = createRouter({
       path: '/admin/dashboard',
       name: 'DashboardScreen',
       component: () => import('@/views/admin/DashboardScreen.vue'),
-      meta: { requiresAuth: true, adminOnly: true }
+      meta: { requiresAuth: true, adminOnly: true, strictAdmin: true }
     },
     {
       path: '/admin',
@@ -22,11 +28,22 @@ const router = createRouter({
       meta: { requiresAuth: true, adminOnly: true },
       redirect: '/admin/elders',
       children: [
+        {
+          path: 'grid-workbench',
+          name: 'GridWorkbench',
+          component: () => import('@/views/admin/GridWorkbenchView.vue'),
+          meta: { gridWorkerOnly: true }
+        },
         { path: 'elders', name: 'AdminElders', component: () => import('@/views/admin/ElderManageView.vue') },
         { path: 'orders', name: 'AdminOrders', component: () => import('@/views/admin/OrderDispatchView.vue') },
         { path: 'reviews', name: 'AdminReviews', component: () => import('@/views/admin/AnomalyReviewView.vue') },
         { path: 'timebank', name: 'AdminTimeBank', component: () => import('@/views/admin/TimeBankAdminView.vue') },
-        { path: 'system', name: 'AdminSystem', component: () => import('@/views/admin/SystemConfigView.vue') }
+        {
+          path: 'system',
+          name: 'AdminSystem',
+          component: () => import('@/views/admin/SystemConfigView.vue'),
+          meta: { strictAdmin: true }
+        }
       ]
     },
     {
@@ -50,12 +67,18 @@ router.beforeEach((to) => {
   const auth = useAuthStore()
   if (to.path === '/login') {
     if (auth.isLoggedIn) {
-      return auth.canAccessAdmin ? '/admin/dashboard' : '/m/home'
+      return defaultHomeForAuth(auth)
     }
     return true
   }
   if (to.meta.requiresAuth && !auth.isLoggedIn) {
     return '/login'
+  }
+  if (to.meta.strictAdmin && !auth.isAdmin) {
+    return auth.isGridWorker ? '/admin/grid-workbench' : '/m/home'
+  }
+  if (to.meta.gridWorkerOnly && !auth.isGridWorker) {
+    return auth.isAdmin ? '/admin/dashboard' : '/m/home'
   }
   if (to.meta.adminOnly && !auth.canAccessAdmin) {
     return '/m/home'

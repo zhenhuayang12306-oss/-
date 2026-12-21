@@ -60,6 +60,7 @@ export const orderApi = {
   checkOut: (id: number, data: any) => http.post(`/orders/${id}/check-out`, data),
   evaluate: (id: number, data: any) => http.post(`/orders/${id}/evaluate`, data),
   listReviews: (params?: any) => http.get('/admin/reviews', { params }),
+  submitFieldNote: (orderId: number, fieldNote: string) => http.post(`/grid/reviews/${orderId}/field-note`, { fieldNote }),
   decideReview: (orderId: number, data: any) => http.post(`/admin/reviews/${orderId}/decide`, data)
 }
 
@@ -78,12 +79,18 @@ export const timebankApi = {
   verifyExchange: (verifyCode: string) => http.post('/admin/mall/exchanges/verify', { verifyCode })
 }
 
-// ===== 态势感知大屏 =====
+// ===== 态势感知大屏（居委会管理员专属） =====
 export const dashboardApi = {
   overview: (params?: any) => http.get('/dashboard/overview', { params }),
   elderStructure: (params?: any) => http.get('/dashboard/elder-structure', { params }),
   orderTrend: (params?: any) => http.get('/dashboard/order-trend', { params }),
   gridHeatmap: (params?: any) => http.get('/dashboard/grid-heatmap', { params }),
   slaMetrics: (params?: any) => http.get('/dashboard/sla-metrics', { params }),
-  volunteerRank: (params?: any) => http.get('/dashboard/volunteer-rank', { params })
+  volunteerRank: (params?: any) => http.get('/dashboard/volunteer-rank', { params }),
+  liveAlerts: (params?: any) => http.get('/dashboard/live-alerts', { params })
+}
+
+// ===== 网格员专属一线工作台 =====
+export const gridApi = {
+  workbench: (gridId?: number) => http.get('/grid/workbench', { params: { gridId } })
 }

@@ -156,9 +156,14 @@ public class OrderService {
         if (!"PENDING".equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID, "仅待接单状态的工单可直接取消");
         }
-        boolean allowed = operator.hasRole("ROLE_ADMIN") || operator.hasRole("ROLE_GRID_WORKER")
-                || Objects.equals(order.getCreatorUserId(), operator.getUserId());
-        if (!allowed) {
+        boolean isCreator = Objects.equals(order.getCreatorUserId(), operator.getUserId());
+        if (operator.hasRole("ROLE_ADMIN")) {
+            // 居委会管理员可取消全社区待接单工单
+        } else if (operator.hasRole("ROLE_GRID_WORKER")) {
+            if (!isCreator) {
+                assertGridScopeForOrder(operator, order);
+            }
+        } else if (!isCreator) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         order.setStatus("CANCELLED");
@@ -260,9 +265,16 @@ public class OrderService {
     }
 
     /**
-     * 智能推荐派单确认指派
+     * 智能推荐派单确认指派（非管理员网格员强制校验工单所属网格）
      */
-    public ServiceOrderVO dispatchOrder(Long orderId, Long volunteerUserId, Object scoreSnapshotObj) {
+    public ServiceOrderVO dispatchOrder(Long orderId, Long volunteerUserId, Object scoreSnapshotObj, LoginUser operator) {
+        if (operator != null) {
+            ServiceOrder order = orderMapper.selectById(orderId);
+            if (order == null) {
+                throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+            }
+            assertGridScopeForOrder(operator, order);
+        }
         String snapJson = null;
         if (scoreSnapshotObj != null) {
             try {
@@ -271,6 +283,18 @@ public class OrderService {
         }
         ServiceOrder updated = orderGrabService.dispatchOrder(orderId, volunteerUserId, snapJson);
         return batchToVO(List.of(updated), true).get(0);
+    }
+
+    public ServiceOrderVO dispatchOrder(Long orderId, Long volunteerUserId, Object scoreSnapshotObj) {
+        return dispatchOrder(orderId, volunteerUserId, scoreSnapshotObj, null);
+    }
+
+    private void assertGridScopeForOrder(LoginUser operator, ServiceOrder order) {
+        if (operator.hasRole("ROLE_GRID_WORKER") && !operator.hasRole("ROLE_ADMIN")) {
+            if (operator.getGridId() == null || !Objects.equals(operator.getGridId(), order.getServiceGridId())) {
+                throw new BusinessException(ErrorCode.GRID_SCOPE_DENIED);
+            }
+        }
     }
 
     /**
@@ -493,12 +517,26 @@ public class OrderService {
     }
 
     /**
-     * 异常工单复核队列查询
+     * 异常工单复核队列查询（网格员仅查询归属网格，管理员查询全社区）
      */
-    public PageResult<ServiceOrderVO> listAnomalyReviews(String decision, long pageNum, long pageSize) {
+    public PageResult<ServiceOrderVO> listAnomalyReviews(String decision, Long scopedGridId, long pageNum, long pageSize) {
+        Set<Long> allowedOrderIds = null;
+        if (scopedGridId != null) {
+            allowedOrderIds = orderMapper.selectList(
+                            new LambdaQueryWrapper<ServiceOrder>()
+                                    .select(ServiceOrder::getId)
+                                    .eq(ServiceOrder::getServiceGridId, scopedGridId))
+                    .stream().map(ServiceOrder::getId).collect(Collectors.toSet());
+            if (allowedOrderIds.isEmpty()) {
+                return PageResult.of(0, pageNum, pageSize, List.of());
+            }
+        }
         LambdaQueryWrapper<OrderAnomalyReview> qw = new LambdaQueryWrapper<>();
         if (decision != null && !decision.isBlank()) {
             qw.eq(OrderAnomalyReview::getDecision, decision);
+        }
+        if (allowedOrderIds != null) {
+            qw.in(OrderAnomalyReview::getOrderId, allowedOrderIds);
         }
         qw.orderByDesc(OrderAnomalyReview::getCreatedAt);
         Page<OrderAnomalyReview> page = anomalyReviewMapper.selectPage(new Page<>(pageNum, pageSize), qw);
@@ -513,7 +551,40 @@ public class OrderService {
     }
 
     /**
+     * 网格员提交一线现场核实说明（仅记录初核意见供管理员终审，绝不改变结算状态或动用资金）
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public ServiceOrderVO submitGridFieldNote(Long orderId, String fieldNote, LoginUser worker) {
+        if (fieldNote == null || fieldNote.trim().length() < 4) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "现场核实说明不少于 4 个字");
+        }
+        ServiceOrder order = orderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        if (!"REVIEW_REQUIRED".equals(order.getStatus())) {
+            throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID, "当前工单不处于待复核状态");
+        }
+        assertGridScopeForOrder(worker, order);
+        OrderAnomalyReview review = anomalyReviewMapper.selectOne(
+                new LambdaQueryWrapper<OrderAnomalyReview>().eq(OrderAnomalyReview::getOrderId, orderId));
+        if (review == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        String ts = LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm"));
+        String noteLine = "[网格员现场核实 · " + worker.getRealName() + " " + ts + "] " + fieldNote.trim();
+        String existing = review.getReviewComment();
+        String merged = (existing == null || existing.isBlank())
+                ? noteLine
+                : existing.trim() + "\n" + noteLine;
+        review.setReviewComment(truncateComment(merged, 490));
+        anomalyReviewMapper.updateById(review);
+        return batchToVO(List.of(order), true).get(0);
+    }
+
+    /**
      * 居委会管理员人工复核裁定（APPROVED_ORIGINAL / APPROVED_ADJUSTED / REJECTED）
+     * 若此前已有网格员一线现场核实说明，完整保留初核记录并追加终审意见，避免覆盖审计轨迹
      */
     @Transactional(rollbackFor = Exception.class)
     public ServiceOrderVO decideAnomalyReview(Long orderId, String decision, Integer adjustedMinutes,
@@ -529,7 +600,16 @@ public class OrderService {
 
         review.setReviewerUserId(adminId);
         review.setDecision(decision);
-        review.setReviewComment(reviewComment);
+        String adminNote = reviewComment != null ? reviewComment.trim() : "";
+        String existingNote = review.getReviewComment();
+        if (existingNote != null && !existingNote.isBlank() && existingNote.contains("[网格员现场核实")) {
+            String combined = adminNote.isEmpty()
+                    ? existingNote
+                    : existingNote.trim() + "\n[居委会终审] " + adminNote;
+            review.setReviewComment(truncateComment(combined, 500));
+        } else {
+            review.setReviewComment(truncateComment(adminNote, 500));
+        }
         review.setReviewedAt(LocalDateTime.now());
 
         if ("REJECTED".equals(decision)) {
@@ -723,5 +803,12 @@ public class OrderService {
             }
             return vo;
         }).toList();
+    }
+
+    private static String truncateComment(String text, int maxLen) {
+        if (text == null || text.length() <= maxLen) {
+            return text;
+        }
+        return text.substring(0, maxLen - 3) + "...";
     }
 }

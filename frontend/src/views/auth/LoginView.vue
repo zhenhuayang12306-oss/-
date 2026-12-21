@@ -1,8 +1,15 @@
 <template>
-  <div class="login-canvas">
-    <!-- Full-bleed architectural photography bleeding to y = 0 -->
-    <img src="/assets/portal/scene-cover.jpg" alt="" aria-hidden="true" class="backdrop-img" />
+  <div
+    ref="canvasRef"
+    class="login-canvas"
+    @mousemove="onPointerMove"
+    @mouseleave="onPointerLeave"
+  >
+    <!-- Plane 1: z-scene 阳光康养庭院 -->
+    <img ref="bgRef" src="/assets/portal/scene-cover.jpg" alt="" aria-hidden="true" class="backdrop-img" />
     <div class="backdrop-veil"></div>
+    <!-- Plane 3: z-near 原生 RGBA 透明松枝前景（反向鼠标景深视差） -->
+    <img ref="fgRef" src="/assets/portal/layer-cover-fg.png" alt="" aria-hidden="true" class="backdrop-fg" />
 
     <!-- Single-line borderless top bar -->
     <header class="login-nav">
@@ -66,12 +73,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import gsap from 'gsap'
 import { ElMessage } from 'element-plus'
 import { authApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useElderCareStore } from '@/stores/elderCare'
+import { defaultHomeForAuth } from '@/router'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -80,9 +89,66 @@ const care = useElderCareStore()
 const loading = ref(false)
 const form = reactive({ username: 'admin', password: '123456' })
 
+const canvasRef = ref<HTMLElement | null>(null)
+const bgRef = ref<HTMLElement | null>(null)
+const fgRef = ref<HTMLElement | null>(null)
+const prefersReduced =
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+let bgX: ((v: number) => gsap.core.Tween) | null = null
+let bgY: ((v: number) => gsap.core.Tween) | null = null
+let fgX: ((v: number) => gsap.core.Tween) | null = null
+let fgY: ((v: number) => gsap.core.Tween) | null = null
+let fgIdleTween: gsap.core.Tween | null = null
+
+function onPointerMove(e: MouseEvent) {
+  if (prefersReduced || !canvasRef.value) return
+  const r = canvasRef.value.getBoundingClientRect()
+  const nx = ((e.clientX - r.left) / Math.max(1, r.width) - 0.5) * 2
+  const ny = ((e.clientY - r.top) / Math.max(1, r.height) - 0.5) * 2
+  bgX?.(-nx * 14)
+  bgY?.(-ny * 9)
+  fgX?.(nx * 34)
+  fgY?.(ny * 18)
+}
+
+function onPointerLeave() {
+  if (prefersReduced) return
+  bgX?.(0)
+  bgY?.(0)
+  fgX?.(0)
+  fgY?.(0)
+}
+
+onMounted(() => {
+  if (prefersReduced) return
+  if (bgRef.value) {
+    gsap.set(bgRef.value, { scale: 1.09 })
+    bgX = gsap.quickTo(bgRef.value, 'x', { duration: 0.75, ease: 'power3.out' })
+    bgY = gsap.quickTo(bgRef.value, 'y', { duration: 0.75, ease: 'power3.out' })
+  }
+  if (fgRef.value) {
+    gsap.set(fgRef.value, { scale: 1.06 })
+    fgX = gsap.quickTo(fgRef.value, 'x', { duration: 0.55, ease: 'power3.out' })
+    fgY = gsap.quickTo(fgRef.value, 'y', { duration: 0.55, ease: 'power3.out' })
+    fgIdleTween = gsap.to(fgRef.value, {
+      rotation: 0.65,
+      duration: 4.5,
+      repeat: -1,
+      yoyo: true,
+      ease: 'sine.inOut',
+      transformOrigin: '50% 100%'
+    })
+  }
+})
+
+onBeforeUnmount(() => {
+  fgIdleTween?.kill()
+})
+
 const demoRoles = [
-  { username: 'admin', label: '居委会管理员', desc: '态势大屏、调度与审计' },
-  { username: 'grid01', label: '第一网格员', desc: '网格数据隔离与代建档' },
+  { username: 'admin', label: '居委会管理员', desc: '全社区态势大屏、异常终审与规则' },
+  { username: 'grid01', label: '第一网格员', desc: '本网格一线工作台、代建档与核实' },
   { username: 'elder01', label: '长辈关怀模式', desc: '大字适老两步下单' },
   { username: 'vol01', label: '五星志愿者', desc: '任务抢单与水印打卡' },
   { username: 'zhang_family', label: '子女兼志愿者', desc: '代父母下单与亲情转赠' }
@@ -101,11 +167,7 @@ async function handleLogin() {
     auth.setSession(accessToken, user)
     care.setEnabled(!!user.elderCareMode, false)
     ElMessage.success(`欢迎回来，${user.realName}`)
-    if (auth.canAccessAdmin) {
-      router.push('/admin/dashboard')
-    } else {
-      router.push('/m/home')
-    }
+    router.push(defaultHomeForAuth(auth))
   } finally {
     loading.value = false
   }
@@ -125,24 +187,40 @@ async function handleLogin() {
 
 .backdrop-img {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
   object-fit: cover;
   object-position: center 62%;
   pointer-events: none;
+  will-change: transform;
+  z-index: 1;
 }
 
 .backdrop-veil {
   position: absolute;
   inset: 0;
+  z-index: 2;
   background: linear-gradient(
-    90deg,
-    rgba(241, 245, 249, 0.52) 0%,
-    rgba(241, 245, 249, 0.22) 48%,
-    rgba(15, 23, 42, 0.14) 100%
+    95deg,
+    rgba(13, 30, 66, 0.76) 0%,
+    rgba(18, 43, 94, 0.52) 52%,
+    rgba(15, 23, 42, 0.28) 100%
   );
   pointer-events: none;
+}
+
+.backdrop-fg {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+  object-position: center bottom;
+  z-index: 3;
+  opacity: 0.88;
+  pointer-events: none;
+  will-change: transform;
 }
 
 .login-nav {
@@ -158,7 +236,7 @@ async function handleLogin() {
   font-size: 24px;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #0f172a;
+  color: #ffffff;
   text-decoration: none;
 }
 
@@ -199,18 +277,18 @@ async function handleLogin() {
 
 .login-editorial h1 {
   margin: 0;
-  font-size: clamp(36px, 4.4vw, 56px);
+  font-size: clamp(36px, 4.4vw, 54px);
   font-weight: 800;
-  line-height: 1.12;
-  letter-spacing: -0.035em;
-  color: #0c1724;
+  line-height: 1.16;
+  letter-spacing: -0.03em;
+  color: #ffffff;
 }
 
 .login-editorial p {
   margin: 16px 0 0;
   font-size: 16px;
   line-height: 1.65;
-  color: #1e293b;
+  color: #e2e8f0;
   max-width: 34ch;
 }
 

@@ -1,0 +1,146 @@
+/* ShiLin Command Center · Package A Design System (ui-ux-pro-max)
+ * Style: S1 Bento Box Grid + S2 Motion-Driven
+ * Palette: C1 Government Portal / Civic Services (#1E40AF + #16A34A + #EFF6FF)
+ * Typography: F1 Financial Trust (IBM Plex Sans + IBM Plex Mono + Noto Sans SC)
+ * Motion: GSAP M1–M7 (with pause toggle + prefers-reduced-motion) */
+
+:root {
+  color-scheme: light dark;
+  --space-3xs: 2px;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.18rem;
+  --text-xl: 1.44rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.15rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 150ms;
+  --dur-short: 240ms;
+  --dur-long: 420ms;
+
+  --container: 1460px;
+  --gutter: 28px;
+
+  /* C1 传统政务官网 Bento 配色（日光政务默认） */
+  --color-paper: oklch(95.8% 0.014 252);
+  --color-surface: oklch(99.6% 0.002 252);
+  --color-paper-2: oklch(97.2% 0.010 252);
+  --color-paper-3: oklch(92.4% 0.018 252);
+  --color-ink: oklch(20.5% 0.032 258);
+  --color-ink-2: oklch(37.5% 0.028 256);
+  --color-muted: oklch(50.5% 0.022 254);
+  --color-rule: oklch(88.2% 0.016 252);
+  --color-rule-2: oklch(93% 0.011 252);
+  --color-rule-strong: oklch(43% 0.165 262);
+
+  /* 政务主蓝 (#1E40AF) + 服务绿 (#16A34A) + 暖琥珀 (#D97706) + 警示红 (#DC2626) */
+  --color-accent: oklch(43% 0.165 262);
+  --color-accent-hover: oklch(37% 0.160 262);
+  --color-accent-ink: oklch(99% 0.004 252);
+  --color-accent-soft: oklch(94.2% 0.032 256);
+  --color-accent-soft-ink: oklch(36% 0.145 262);
+  --color-focus: oklch(46% 0.175 262);
+  --color-bar-sub: oklch(60% 0.085 256);
+
+  --color-success: oklch(56% 0.165 148);
+  --color-success-soft: oklch(94.8% 0.038 148);
+  --color-success-soft-ink: oklch(36% 0.125 148);
+
+  --color-warn: oklch(65% 0.165 68);
+  --color-warn-soft: oklch(95.2% 0.048 78);
+  --color-warn-soft-ink: oklch(43% 0.130 56);
+
+  --color-error: oklch(53% 0.205 26);
+  --color-error-soft: oklch(94.6% 0.040 26);
+  --color-error-soft-ink: oklch(40% 0.175 26);
+
+  /* 热力分级色（G1 网格空间密度） */
+  --heat-1: oklch(96.5% 0.018 256);
+  --heat-2: oklch(93.8% 0.034 256);
+  --heat-3: oklch(90.8% 0.050 256);
+
+  /* 深政务海军蓝荣誉榜铭牌 */
+  --surface-plate: oklch(26% 0.095 260);
+  --surface-plate-2: oklch(31% 0.095 260);
+  --surface-plate-ink: oklch(97.5% 0.006 252);
+  --surface-plate-muted: oklch(78% 0.028 254);
+  --surface-plate-rule: oklch(38% 0.080 260);
+  --surface-plate-accent: oklch(84% 0.140 84);
+
+  /* Bento 卡片几何与柔和层次 */
+  --radius-control: 10px;
+  --radius-card: 16px;
+  --radius-inner: 12px;
+  --radius-bar: 3px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-bento: 0 2px 8px oklch(25% 0.04 258 / 0.05);
+  --shadow-bento-hover: 0 12px 28px oklch(30% 0.08 260 / 0.11);
+
+  /* F1 Financial Trust 字体系统 */
+  --font-display: "IBM Plex Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-outlier: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --tracking-display: -0.025em;
+  --display-weight: 700;
+}
+
+/* 夜间政务指挥大屏模式（深海蓝阶梯） */
+.desk-root[data-mode="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(14% 0.030 258);
+  --color-surface: oklch(18.5% 0.034 258);
+  --color-paper-2: oklch(22% 0.038 258);
+  --color-paper-3: oklch(26% 0.040 258);
+  --color-ink: oklch(95% 0.008 252);
+  --color-ink-2: oklch(82% 0.016 254);
+  --color-muted: oklch(68% 0.022 254);
+  --color-rule: oklch(29% 0.036 258);
+  --color-rule-2: oklch(24.5% 0.032 258);
+  --color-rule-strong: oklch(64% 0.145 256);
+
+  --color-accent: oklch(65% 0.155 256);
+  --color-accent-hover: oklch(72% 0.145 256);
+  --color-accent-ink: oklch(14% 0.028 258);
+  --color-accent-soft: oklch(27% 0.070 258);
+  --color-accent-soft-ink: oklch(88% 0.075 254);
+  --color-focus: oklch(72% 0.155 256);
+  --color-bar-sub: oklch(54% 0.075 256);
+
+  --color-success: oklch(68% 0.145 148);
+  --color-success-soft: oklch(25% 0.055 148);
+  --color-success-soft-ink: oklch(87% 0.088 148);
+
+  --color-warn: oklch(76% 0.148 72);
+  --color-warn-soft: oklch(27% 0.058 68);
+  --color-warn-soft-ink: oklch(89% 0.095 76);
+
+  --color-error: oklch(70% 0.175 26);
+  --color-error-soft: oklch(26% 0.062 26);
+  --color-error-soft-ink: oklch(89% 0.092 26);
+
+  --heat-1: oklch(20% 0.036 258);
+  --heat-2: oklch(22.5% 0.048 258);
+  --heat-3: oklch(25.5% 0.064 258);
+
+  --surface-plate: oklch(22.5% 0.052 258);
+  --surface-plate-2: oklch(26.5% 0.058 258);
+  --surface-plate-ink: oklch(96% 0.008 252);
+  --surface-plate-muted: oklch(74% 0.024 254);
+  --surface-plate-rule: oklch(34% 0.050 258);
+  --surface-plate-accent: oklch(84% 0.135 84);
+
+  --shadow-bento: 0 2px 10px oklch(8% 0.02 258 / 0.35);
+  --shadow-bento-hover: 0 12px 28px oklch(8% 0.03 258 / 0.55);
+}

@@ -38,7 +38,8 @@ rectangle "核心业务用例细化关系" {
     usecase "地理围栏距离校验" as U_Geofence
     usecase "现场照片加盖时间网格水印" as U_Watermark
     usecase "服务双向评价与自动风控" as U_Review
-    usecase "异常工单人工复核裁定" as U_ManualReview
+    usecase "本网格异常单现场核实上报" as U_FieldNote
+    usecase "异常工单管理员终审裁定" as U_ManualReview
     usecase "时间币自动结算与工时入账" as U_Settle
 
     ' ---- 时间银行与安全脱敏 ----
@@ -57,6 +58,7 @@ Family --> U_Review
 Family --> U_Transfer
 GridWorker --> U_GridOrder
 GridWorker --> U_Dispatch
+GridWorker --> U_FieldNote
 GridWorker --> U_ViewElder
 Volunteer --> U_Grab
 Volunteer --> U_Fulfill
@@ -85,6 +87,7 @@ U_ViewElder ..> U_Mask : <<include>>
 
 ' ---- Extend（条件扩展关系）----
 U_InitProfile ..> U_GridOrder : <<extend>>\n[老人首次未建档]
+U_FieldNote ..> U_ManualReview : <<extend>>\n[网格员一线核实留痕]
 U_ManualReview ..> U_Review : <<extend>>\n[差评/时长异常/围栏偏离]
 U_Settle ..> U_Review : <<extend>>\n[风控校验正常通过]
 U_Settle ..> U_ManualReview : <<extend>>\n[管理员复核裁定通过]

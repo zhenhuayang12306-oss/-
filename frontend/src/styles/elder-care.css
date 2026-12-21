@@ -14,8 +14,14 @@ html[data-theme="elder-care"] {
   --ink-primary: #090d14;
   --ink-secondary: #1e293b;
   --ink-muted: #334155;
-  --accent: #084a39;
+  --accent: #153285;
   --line: #cbd5e1;
+}
+
+/* 长辈关怀模式下自动关闭闪烁与弹跳，保证高龄阅读零眩晕 */
+html[data-theme="elder-care"] .pulse-ring,
+html[data-theme="elder-care"] .urgent-pulse {
+  animation: none !important;
 }
 
 html[data-theme="elder-care"] .mobile-shell {
@@ -48,6 +54,26 @@ html[data-theme="elder-care"] .mobile-shell .van-tab__text {
   font-size: 18px !important;
   color: #090d14 !important;
   font-weight: 600 !important;
+}
+
+/* 深海蓝首屏卡片内始终维持高对比纯白文字（WCAG AAA > 10:1） */
+html[data-theme="elder-care"] .mobile-shell .greeting-hero h1,
+html[data-theme="elder-care"] .mobile-shell .profile-hero h1,
+html[data-theme="elder-care"] .mobile-shell .tb-passbook .m-val {
+  color: #ffffff !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .greeting-hero .hero-sub,
+html[data-theme="elder-care"] .mobile-shell .profile-hero .p-account {
+  color: rgba(255, 255, 255, 0.94) !important;
+  font-size: 17px !important;
+  font-weight: 500 !important;
+}
+
+html[data-theme="elder-care"] .mobile-shell .greeting-hero .b-col span,
+html[data-theme="elder-care"] .mobile-shell .tb-passbook .m-lab {
+  color: #e0ecff !important;
+  font-size: 15px !important;
 }
 
 html[data-theme="elder-care"] .mobile-shell .van-field__control::placeholder {
@@ -89,8 +115,13 @@ html[data-theme="elder-care"] .mobile-shell .care-toggle-btn {
   padding: 0 14px !important;
 }
 
+html[data-theme="elder-care"] .mobile-shell .shortcut-grid {
+  grid-template-columns: 1fr !important;
+  gap: 12px !important;
+}
+
 html[data-theme="elder-care"] .mobile-shell .service-tile {
-  padding: 16px 12px !important;
+  padding: 18px 16px !important;
   border-width: 1.5px !important;
 }
 

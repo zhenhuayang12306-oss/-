@@ -17,6 +17,7 @@ import com.eldercare.module.order.mapper.ServiceOrderMapper;
 import com.eldercare.module.system.entity.CommunityGrid;
 import com.eldercare.module.system.mapper.CommunityGridMapper;
 import com.eldercare.module.system.service.SysConfigService;
+import com.eldercare.security.LoginUser;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
@@ -119,9 +120,18 @@ public class RecommendDispatchService {
     }
 
     public Map<String, Object> recommendForOrder(Long orderId) {
+        return recommendForOrder(orderId, null);
+    }
+
+    public Map<String, Object> recommendForOrder(Long orderId, LoginUser operator) {
         ServiceOrder order = orderMapper.selectById(orderId);
         if (order == null) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "工单不存在");
+        }
+        if (operator != null && operator.hasRole("ROLE_GRID_WORKER") && !operator.hasRole("ROLE_ADMIN")) {
+            if (operator.getGridId() == null || !Objects.equals(operator.getGridId(), order.getServiceGridId())) {
+                throw new BusinessException(ErrorCode.GRID_SCOPE_DENIED);
+            }
         }
         ServiceCategory category = categoryMapper.selectById(order.getCategoryId());
         ElderProfile elder = elderProfileMapper.selectById(order.getElderId());

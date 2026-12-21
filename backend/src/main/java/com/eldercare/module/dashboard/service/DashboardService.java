@@ -4,14 +4,18 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.eldercare.module.auth.entity.SysUser;
 import com.eldercare.module.auth.mapper.SysUserMapper;
 import com.eldercare.module.elder.entity.ElderProfile;
+import com.eldercare.module.elder.entity.VolunteerProfile;
 import com.eldercare.module.elder.mapper.ElderProfileMapper;
+import com.eldercare.module.elder.mapper.VolunteerProfileMapper;
 import com.eldercare.module.order.entity.OrderEvaluation;
 import com.eldercare.module.order.entity.ServiceCategory;
 import com.eldercare.module.order.entity.ServiceOrder;
 import com.eldercare.module.order.mapper.OrderEvaluationMapper;
 import com.eldercare.module.order.mapper.ServiceCategoryMapper;
 import com.eldercare.module.order.mapper.ServiceOrderMapper;
+import com.eldercare.module.system.entity.CommunityBuilding;
 import com.eldercare.module.system.entity.CommunityGrid;
+import com.eldercare.module.system.mapper.CommunityBuildingMapper;
 import com.eldercare.module.system.mapper.CommunityGridMapper;
 import com.eldercare.module.timebank.entity.TimeBankAccount;
 import com.eldercare.module.timebank.entity.TimeBankLedger;
@@ -41,10 +45,12 @@ import java.util.stream.Collectors;
 public class DashboardService {
 
     private final ElderProfileMapper elderMapper;
+    private final VolunteerProfileMapper volunteerProfileMapper;
     private final ServiceOrderMapper orderMapper;
     private final ServiceCategoryMapper categoryMapper;
     private final OrderEvaluationMapper evaluationMapper;
     private final CommunityGridMapper gridMapper;
+    private final CommunityBuildingMapper buildingMapper;
     private final TimeBankAccountMapper accountMapper;
     private final TimeBankLedgerMapper ledgerMapper;
     private final SysUserMapper userMapper;
@@ -52,7 +58,7 @@ public class DashboardService {
     private final ObjectMapper objectMapper;
 
     public Map<String, Object> getOverview(Long gridId, boolean refresh) {
-        return withCache("overview", gridId, refresh, () -> {
+        return withCache("overview-v2", gridId, refresh, () -> {
             LambdaQueryWrapper<ElderProfile> eq = new LambdaQueryWrapper<>();
             if (gridId != null) eq.eq(ElderProfile::getGridId, gridId);
             long totalElders = elderMapper.selectCount(eq);
@@ -60,6 +66,11 @@ public class DashboardService {
                     new LambdaQueryWrapper<ElderProfile>()
                             .eq(gridId != null, ElderProfile::getGridId, gridId)
                             .isNull(ElderProfile::getUserId));
+            long focusElders = elderMapper.selectCount(
+                    new LambdaQueryWrapper<ElderProfile>()
+                            .eq(gridId != null, ElderProfile::getGridId, gridId)
+                            .and(w -> w.eq(ElderProfile::getIsSolitary, 1)
+                                    .or().ge(ElderProfile::getDisabilityLevel, 1)));
 
             LambdaQueryWrapper<ServiceOrder> oq = new LambdaQueryWrapper<>();
             if (gridId != null) oq.eq(ServiceOrder::getServiceGridId, gridId);
@@ -68,6 +79,9 @@ public class DashboardService {
             long completedOrders = orders.stream().filter(o -> "COMPLETED".equals(o.getStatus())).count();
             long pendingReviewOrders = orders.stream().filter(o -> "REVIEW_REQUIRED".equals(o.getStatus())).count();
             long poolOrders = orders.stream().filter(o -> "PENDING".equals(o.getStatus())).count();
+            long inProgressOrders = orders.stream()
+                    .filter(o -> "ACCEPTED".equals(o.getStatus()) || "IN_SERVICE".equals(o.getStatus()) || "WAIT_EVALUATE".equals(o.getStatus()))
+                    .count();
 
             double avgResponseMinutes = orders.stream()
                     .filter(o -> o.getCreatedAt() != null && o.getAcceptedAt() != null)
@@ -85,8 +99,10 @@ public class DashboardService {
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("totalElders", totalElders);
             res.put("noPhoneElders", noPhoneElders);
+            res.put("focusElders", focusElders);
             res.put("totalOrders", orders.size());
             res.put("completedOrders", completedOrders);
+            res.put("inProgressOrders", inProgressOrders);
             res.put("poolOrders", poolOrders);
             res.put("pendingReviewOrders", pendingReviewOrders);
             res.put("avgResponseMinutes", round1(avgResponseMinutes));
@@ -133,7 +149,7 @@ public class DashboardService {
     }
 
     public Map<String, Object> getOrderTrend(Long gridId, boolean refresh) {
-        return withCache("order-trend", gridId, refresh, () -> {
+        return withCache("order-trend-v3", gridId, refresh, () -> {
             DateTimeFormatter ymFmt = DateTimeFormatter.ofPattern("yyyy-MM");
             YearMonth now = YearMonth.now();
             List<String> months = new ArrayList<>();
@@ -154,16 +170,30 @@ public class DashboardService {
             }
             List<Long> otherCounts = new ArrayList<>(Collections.nCopies(months.size(), 0L));
             List<Double> completionRates = new ArrayList<>();
+            List<Long> totalCounts = new ArrayList<>();
+            List<Long> completedCounts = new ArrayList<>();
+            List<Long> inProgressCounts = new ArrayList<>();
+            long totalValidOrders = 0L;
 
             for (int idx = 0; idx < months.size(); idx++) {
                 String m = months.get(idx);
-                List<ServiceOrder> mOrders = orders.stream()
-                        .filter(o -> o.getCreatedAt() != null && m.equals(o.getCreatedAt().format(ymFmt)))
+                // 过滤已取消与复核驳回的无效工单，确保“完单状态”与“服务类目”口径 100% 一致
+                List<ServiceOrder> validOrders = orders.stream()
+                        .filter(o -> o.getCreatedAt() != null
+                                && m.equals(o.getCreatedAt().format(ymFmt))
+                                && !"CANCELLED".equals(o.getStatus())
+                                && !"REJECTED".equals(o.getStatus()))
                         .toList();
-                long done = mOrders.stream().filter(o -> "COMPLETED".equals(o.getStatus())).count();
-                double rate = mOrders.isEmpty() ? 100.0 : round1(done * 100.0 / mOrders.size());
+                long done = validOrders.stream().filter(o -> "COMPLETED".equals(o.getStatus())).count();
+                long active = validOrders.size() - done;
+                long validTotal = validOrders.size();
+                totalValidOrders += validTotal;
+                double rate = validTotal == 0 ? 0.0 : round1(done * 100.0 / validTotal);
                 completionRates.add(rate);
-                for (ServiceOrder o : mOrders) {
+                totalCounts.add(validTotal);
+                completedCounts.add(done);
+                inProgressCounts.add(Math.max(0L, active));
+                for (ServiceOrder o : validOrders) {
                     String cname = catNames.getOrDefault(o.getCategoryId(), "其他");
                     if (seriesByCat.containsKey(cname)) {
                         seriesByCat.get(cname).set(idx, seriesByCat.get(cname).get(idx) + 1);
@@ -174,31 +204,71 @@ public class DashboardService {
             }
             seriesByCat.put("维修/陪护", otherCounts);
 
+            long allCatTotal = Math.max(1L, totalValidOrders);
+            List<Map<String, Object>> categoryTotals = new ArrayList<>();
+            for (Map.Entry<String, List<Long>> en : seriesByCat.entrySet()) {
+                long sum = en.getValue().stream().mapToLong(Long::longValue).sum();
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("name", en.getKey());
+                item.put("count", sum);
+                item.put("percent", round1(sum * 100.0 / allCatTotal));
+                categoryTotals.add(item);
+            }
+            categoryTotals.sort((a, b) -> Long.compare(((Number) b.get("count")).longValue(), ((Number) a.get("count")).longValue()));
+
             Map<String, Object> res = new LinkedHashMap<>();
             res.put("months", months);
             res.put("series", seriesByCat);
             res.put("completionRates", completionRates);
+            res.put("totalCounts", totalCounts);
+            res.put("completedCounts", completedCounts);
+            res.put("inProgressCounts", inProgressCounts);
+            res.put("categoryTotals", categoryTotals);
             return res;
         });
     }
 
     public Map<String, Object> getGridHeatmap(boolean refresh) {
-        return withCache("grid-heatmap", null, refresh, () -> {
+        return withCache("grid-heatmap-v2", null, refresh, () -> {
             List<CommunityGrid> grids = gridMapper.selectList(
                     new LambdaQueryWrapper<CommunityGrid>().orderByAsc(CommunityGrid::getId));
+            List<CommunityBuilding> allBuildings = buildingMapper.selectList(
+                    new LambdaQueryWrapper<CommunityBuilding>().orderByAsc(CommunityBuilding::getId));
             List<ElderProfile> elders = elderMapper.selectList(null);
             List<ServiceOrder> orders = orderMapper.selectList(null);
 
             Map<Long, Long> elderCnt = elders.stream()
                     .collect(Collectors.groupingBy(ElderProfile::getGridId, Collectors.counting()));
+            Map<Long, Long> focusCnt = elders.stream()
+                    .filter(e -> (e.getIsSolitary() != null && e.getIsSolitary() == 1)
+                            || (e.getDisabilityLevel() != null && e.getDisabilityLevel() >= 1))
+                    .collect(Collectors.groupingBy(ElderProfile::getGridId, Collectors.counting()));
             Map<Long, Long> orderCnt = orders.stream()
                     .collect(Collectors.groupingBy(ServiceOrder::getServiceGridId, Collectors.counting()));
-            Map<Long, Long> pendingCnt = orders.stream()
-                    .filter(o -> "PENDING".equals(o.getStatus()) || "REVIEW_REQUIRED".equals(o.getStatus()))
+            Map<Long, Long> pendingOrderCnt = orders.stream()
+                    .filter(o -> "PENDING".equals(o.getStatus()))
                     .collect(Collectors.groupingBy(ServiceOrder::getServiceGridId, Collectors.counting()));
+            Map<Long, Long> reviewOrderCnt = orders.stream()
+                    .filter(o -> "REVIEW_REQUIRED".equals(o.getStatus()))
+                    .collect(Collectors.groupingBy(ServiceOrder::getServiceGridId, Collectors.counting()));
+            Map<Long, Long> completedOrderCnt = orders.stream()
+                    .filter(o -> "COMPLETED".equals(o.getStatus()))
+                    .collect(Collectors.groupingBy(ServiceOrder::getServiceGridId, Collectors.counting()));
+
+            Map<Long, Long> buildingElderCnt = elders.stream()
+                    .filter(e -> e.getBuildingId() != null)
+                    .collect(Collectors.groupingBy(ElderProfile::getBuildingId, Collectors.counting()));
+            Map<Long, Long> buildingAlertCnt = orders.stream()
+                    .filter(o -> o.getServiceBuildingId() != null
+                            && ("PENDING".equals(o.getStatus()) || "REVIEW_REQUIRED".equals(o.getStatus())))
+                    .collect(Collectors.groupingBy(ServiceOrder::getServiceBuildingId, Collectors.counting()));
+            Map<Long, List<CommunityBuilding>> buildingsByGrid = allBuildings.stream()
+                    .collect(Collectors.groupingBy(CommunityBuilding::getGridId));
 
             List<Map<String, Object>> points = new ArrayList<>();
             for (CommunityGrid g : grids) {
+                long pending = pendingOrderCnt.getOrDefault(g.getId(), 0L);
+                long review = reviewOrderCnt.getOrDefault(g.getId(), 0L);
                 Map<String, Object> p = new LinkedHashMap<>();
                 p.put("gridId", g.getId());
                 p.put("gridCode", g.getGridCode());
@@ -206,8 +276,25 @@ public class DashboardService {
                 p.put("lat", g.getCenterLat());
                 p.put("lng", g.getCenterLng());
                 p.put("elderCount", elderCnt.getOrDefault(g.getId(), 0L));
+                p.put("focusElderCount", focusCnt.getOrDefault(g.getId(), 0L));
                 p.put("orderCount", orderCnt.getOrDefault(g.getId(), 0L));
-                p.put("activeAlertCount", pendingCnt.getOrDefault(g.getId(), 0L));
+                p.put("completedCount", completedOrderCnt.getOrDefault(g.getId(), 0L));
+                p.put("pendingCount", pending);
+                p.put("reviewCount", review);
+                p.put("activeAlertCount", pending + review);
+
+                List<Map<String, Object>> bList = new ArrayList<>();
+                for (CommunityBuilding b : buildingsByGrid.getOrDefault(g.getId(), List.of())) {
+                    Map<String, Object> bm = new LinkedHashMap<>();
+                    bm.put("buildingId", b.getId());
+                    bm.put("buildingName", b.getBuildingName());
+                    bm.put("lat", b.getLat());
+                    bm.put("lng", b.getLng());
+                    bm.put("elderCount", buildingElderCnt.getOrDefault(b.getId(), 0L));
+                    bm.put("alertCount", buildingAlertCnt.getOrDefault(b.getId(), 0L));
+                    bList.add(bm);
+                }
+                p.put("buildings", bList);
                 points.add(p);
             }
             return Map.of("grids", points);
@@ -264,7 +351,7 @@ public class DashboardService {
     }
 
     public Map<String, Object> getVolunteerRank(boolean refresh) {
-        return withCache("volunteer-rank", null, refresh, () -> {
+        return withCache("volunteer-rank-v2", null, refresh, () -> {
             List<TimeBankAccount> topAccts = accountMapper.selectList(
                     new LambdaQueryWrapper<TimeBankAccount>()
                             .isNotNull(TimeBankAccount::getUserId)
@@ -275,16 +362,22 @@ public class DashboardService {
             Set<Long> uids = topAccts.stream().map(TimeBankAccount::getUserId).collect(Collectors.toSet());
             Map<Long, SysUser> userMap = uids.isEmpty() ? Map.of() :
                     userMapper.selectBatchIds(uids).stream().collect(Collectors.toMap(SysUser::getId, u -> u));
+            Map<Long, VolunteerProfile> vpMap = uids.isEmpty() ? Map.of() :
+                    volunteerProfileMapper.selectList(new LambdaQueryWrapper<VolunteerProfile>().in(VolunteerProfile::getUserId, uids))
+                            .stream().collect(Collectors.toMap(VolunteerProfile::getUserId, v -> v, (a, b) -> a));
 
             List<Map<String, Object>> ranking = new ArrayList<>();
             for (TimeBankAccount a : topAccts) {
                 SysUser u = userMap.get(a.getUserId());
                 if (u == null) continue;
+                VolunteerProfile vp = vpMap.get(u.getId());
                 Map<String, Object> item = new LinkedHashMap<>();
                 item.put("userId", u.getId());
                 item.put("realName", u.getRealName());
                 item.put("totalVolunteerHours", a.getTotalVolunteerHours());
                 item.put("timeCoinBalance", a.getTimeCoinBalance());
+                item.put("starLevel", vp != null && vp.getStarLevel() != null ? vp.getStarLevel() : 5);
+                item.put("completedOrderCount", vp != null && vp.getCompletedOrderCount() != null ? vp.getCompletedOrderCount() : 0);
                 ranking.add(item);
             }
 
@@ -298,6 +391,59 @@ public class DashboardService {
                     "familyTransferCount", transfers.size(),
                     "familyTransferCoins", totalTransferCoins.setScale(2, RoundingMode.HALF_UP)
             );
+        });
+    }
+
+    /**
+     * 实时待办与风控预警动态（严格脱敏，仅返回网格楼栋与姓氏脱敏，供大屏一键直达处置）
+     */
+    public Map<String, Object> getLiveAlerts(Long gridId, boolean refresh) {
+        return withCache("live-alerts", gridId, refresh, () -> {
+            List<ServiceOrder> raw = orderMapper.selectList(new LambdaQueryWrapper<ServiceOrder>()
+                    .eq(gridId != null, ServiceOrder::getServiceGridId, gridId)
+                    .in(ServiceOrder::getStatus, List.of("REVIEW_REQUIRED", "PENDING"))
+                    .orderByDesc(ServiceOrder::getCreatedAt)
+                    .last("LIMIT 30"));
+
+            // 优先级排序：风控异常待复核 > 紧急公海待接单 > 普通待接单
+            raw.sort(Comparator
+                    .comparingInt((ServiceOrder o) -> "REVIEW_REQUIRED".equals(o.getStatus()) ? 0 : ("URGENT".equals(o.getUrgencyLevel()) ? 1 : 2))
+                    .thenComparing(ServiceOrder::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())));
+            List<ServiceOrder> top = raw.size() > 8 ? raw.subList(0, 8) : raw;
+
+            Map<Long, String> gridNames = gridMapper.selectList(null).stream()
+                    .collect(Collectors.toMap(CommunityGrid::getId, CommunityGrid::getGridName, (a, b) -> a));
+            Map<Long, String> buildingNames = buildingMapper.selectList(null).stream()
+                    .collect(Collectors.toMap(CommunityBuilding::getId, CommunityBuilding::getBuildingName, (a, b) -> a));
+            Map<Long, String> catNames = categoryMapper.selectList(null).stream()
+                    .collect(Collectors.toMap(ServiceCategory::getId, ServiceCategory::getCategoryName, (a, b) -> a));
+            Set<Long> elderIds = top.stream().map(ServiceOrder::getElderId).filter(Objects::nonNull).collect(Collectors.toSet());
+            Map<Long, String> elderNames = elderIds.isEmpty() ? Map.of() :
+                    elderMapper.selectBatchIds(elderIds).stream()
+                            .collect(Collectors.toMap(ElderProfile::getId, ElderProfile::getName, (a, b) -> a));
+
+            DateTimeFormatter dtFmt = DateTimeFormatter.ofPattern("MM-dd HH:mm");
+            List<Map<String, Object>> alerts = new ArrayList<>();
+            for (ServiceOrder o : top) {
+                String rawName = elderNames.getOrDefault(o.getElderId(), "长辈");
+                String maskedName = rawName.isEmpty() ? "长辈" : rawName.substring(0, 1) + "**";
+                String alertType = "REVIEW_REQUIRED".equals(o.getStatus())
+                        ? "REVIEW_REQUIRED"
+                        : ("URGENT".equals(o.getUrgencyLevel()) ? "URGENT_PENDING" : "PENDING");
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("orderId", o.getId());
+                m.put("orderNo", o.getOrderNo());
+                m.put("alertType", alertType);
+                m.put("categoryName", catNames.getOrDefault(o.getCategoryId(), "助老服务"));
+                m.put("gridId", o.getServiceGridId());
+                m.put("gridName", gridNames.getOrDefault(o.getServiceGridId(), "社区网格"));
+                m.put("buildingName", buildingNames.getOrDefault(o.getServiceBuildingId(), ""));
+                m.put("elderMaskedName", maskedName);
+                m.put("riskReasons", o.getRiskReasons());
+                m.put("createdAt", o.getCreatedAt() != null ? o.getCreatedAt().format(dtFmt) : "");
+                alerts.add(m);
+            }
+            return Map.of("alerts", alerts);
         });
     }
 
