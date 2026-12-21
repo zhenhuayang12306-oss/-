@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>智慧社区居家养老互助服务系统 · 全局跨角色业务泳道图</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -72,7 +71,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 1160 584" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="swimlane-system-flow-title swimlane-system-flow-desc">
         <title id="swimlane-system-flow-title">智慧社区居家养老互助服务系统全链路跨角色泳道流程图</title>
-        <desc id="swimlane-system-flow-desc">展示老人与家属、社区志愿者、网格员与管理员以及核心系统引擎四条泳道之间，从无手机建档与多渠道下单、公海抢单或四维智能派单、围栏水印履约、三维风控复核到时间银行双指标结算与爱心驿站核销的完整闭环。</desc>
+        <desc id="swimlane-system-flow-desc">展示老人与家属、社区志愿者、双岗治理（网格员与居委会管理员分权）以及核心系统引擎四条泳道之间，从无手机建档与多渠道下单、公海抢单或四维智能派单、围栏水印履约、三维风控拦截与双岗核实终审，到时间银行双指标结算、爱心驿站核销与 ECharts 5 态势大屏刷新的完整闭环。</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
             <polygon points="0 0, 8 3, 0 6" fill="#4a4a4a"/>
@@ -111,8 +110,8 @@
         <text x="86" y="194" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">社区志愿者</text>
         <text x="86" y="212" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">VOLUNTEER</text>
 
-        <text x="86" y="314" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">网格员 / 管理员</text>
-        <text x="86" y="332" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">ADMIN &amp; GRID</text>
+        <text x="86" y="314" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">网格员 / 居委会</text>
+        <text x="86" y="332" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.10em">GRID &amp; ADMIN SPLIT</text>
 
         <text x="86" y="434" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">核心系统引擎</text>
         <text x="86" y="452" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">CORE ENGINE</text>
@@ -171,7 +170,7 @@
         <rect x="184" y="54" width="38" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
         <text x="203" y="63" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">INPUT</text>
         <text x="256" y="84" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">建档与预约下单</text>
-        <text x="256" y="100" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">长辈大字 / 子女代办</text>
+        <text x="256" y="100" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">长辈大字 / 代办 / 网格建档</text>
 
         <!-- N2: 额度预冻结与脱敏 (Lane 4, Col 1) -->
         <rect x="176" y="408" width="160" height="64" rx="6" fill="#f7f7f4"/>
@@ -195,7 +194,7 @@
         <rect x="384" y="294" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
         <text x="406" y="303" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">SCORE</text>
         <text x="456" y="324" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">四维智能推荐派单</text>
-        <text x="456" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">Haversine 离线加权</text>
+        <text x="456" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">Haversine · 网格越权拦截</text>
 
         <!-- N5: 上门围栏与水印签出 (Lane 2, Col 3) — FOCAL #1 -->
         <rect x="576" y="168" width="160" height="64" rx="6" fill="#f7f7f4"/>
@@ -226,16 +225,16 @@
         <rect x="776" y="288" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
         <rect x="784" y="294" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
         <text x="806" y="303" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">AUDIT</text>
-        <text x="856" y="324" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">异常工单人工复核</text>
-        <text x="856" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">核查水印 · 裁定结算</text>
+        <text x="856" y="324" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">双岗核实与管理员终审</text>
+        <text x="856" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">网格追加初核 · 居委裁定</text>
 
         <!-- N9: 时间银行与驿站核销 (Lane 4, Col 5) — FOCAL #2 -->
         <rect x="968" y="408" width="160" height="64" rx="6" fill="#f7f7f4"/>
         <rect x="968" y="408" width="160" height="64" rx="6" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
         <rect x="976" y="414" width="44" height="12" rx="2" fill="#111111"/>
         <text x="998" y="423" fill="#ffffff" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">FOCAL</text>
-        <text x="1048" y="444" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">时间银行与驿站核销</text>
-        <text x="1048" y="460" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">双指标流水 · 8位核销码</text>
+        <text x="1048" y="444" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">时间银行 · 驿站与大屏</text>
+        <text x="1048" y="460" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">双指标 · 核销码 · ECharts5</text>
 
         <!-- ================================================================
              HORIZONTAL LEGEND STRIP AT BOTTOM

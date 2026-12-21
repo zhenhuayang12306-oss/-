@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>智慧社区居家养老互助服务系统 · 异常风控与时间银行结算决策流程图</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
@@ -72,7 +71,7 @@
     <div class="diagram-container">
       <svg viewBox="0 0 980 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flowchart-risk-timebank-title flowchart-risk-timebank-desc">
         <title id="flowchart-risk-timebank-title">履约风控自动检测、人工复核与时间银行结算决策流程图</title>
-        <desc id="flowchart-risk-timebank-desc">展示助老工单完工签出并评价后，系统自动检测地理围栏、服务时长与低星申诉三类异常，分别进入自动结算双指标账本或冻结转居委会人工复核裁定，最终通过乐观锁事务写入不可篡改流水的完整分支逻辑。</desc>
+        <desc id="flowchart-risk-timebank-desc">展示助老工单完工签出并评价后，系统自动检测地理围栏、服务时长与低星申诉三类异常，分别进入自动结算双指标账本，或冻结转入「网格员一线核实留痕 → 居委会管理员保留轨迹终审裁定」双岗制衡流程，最终通过乐观锁事务写入不可篡改流水并刷新 ECharts 5 态势大屏的完整分支逻辑。</desc>
         <defs>
           <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
             <polygon points="0 0, 8 3, 0 6" fill="#4a4a4a"/>
@@ -149,17 +148,17 @@
         <text x="192" y="296" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">自动结算双指标账本</text>
         <text x="192" y="314" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">实扣冻结 · 币与工时入账</text>
 
-        <!-- 4. Step B: 冻结结算并转人工复核 -->
+        <!-- 4. Step B: 冻结结算并转双岗核实 -->
         <rect x="648" y="268" width="216" height="64" rx="6" fill="#f7f7f4"/>
         <rect x="648" y="268" width="216" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.2"/>
-        <text x="756" y="296" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">暂停结算 · 转人工复核</text>
-        <text x="756" y="314" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">核查水印现场照与围栏距离</text>
+        <text x="756" y="296" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">暂停结算 · 网格员一线核实</text>
+        <text x="756" y="314" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">追加核实说明 · 严禁动用资金</text>
 
-        <!-- 5. Diamond 2: 管理员裁定结果 -->
+        <!-- 5. Diamond 2: 居委会管理员终审裁定 -->
         <polygon points="756,380 868,424 756,468 644,424" fill="#f7f7f4"/>
         <polygon points="756,380 868,424 756,468 644,424" fill="#f7f7f4" stroke="#2b2b2b" stroke-width="1.2"/>
-        <text x="756" y="422" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">管理员裁定结论</text>
-        <text x="756" y="438" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">原样 / 调时长 / 驳回</text>
+        <text x="756" y="422" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">居委会终审裁定</text>
+        <text x="756" y="438" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">留痕初核 · 原样/调时/驳回</text>
 
         <!-- 6. Step C: 按核定币额入账 -->
         <rect x="372" y="392" width="200" height="64" rx="6" fill="#f7f7f4"/>
@@ -177,7 +176,7 @@
         <rect x="88" y="520" width="484" height="56" rx="28" fill="#f7f7f4"/>
         <rect x="88" y="520" width="484" height="56" rx="28" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
         <text x="330" y="545" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">数据库乐观锁（version）+ 事务写入不可篡改账务流水</text>
-        <text x="330" y="563" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">开放子女亲情转赠 · 爱心驿站 8 位核销码兑换 · 大屏统计刷新</text>
+        <text x="330" y="563" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">开放子女亲情转赠 · 驿站 8 位核销码 · ECharts 5 大屏刷新</text>
 
         <!-- ================================================================
              HORIZONTAL LEGEND STRIP AT BOTTOM
