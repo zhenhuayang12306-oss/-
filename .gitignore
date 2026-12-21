@@ -27,6 +27,7 @@ Thumbs.db
 uploads/
 logs/
 data/
+*.rdb
 .env
 .env.local
 .env.*.local
