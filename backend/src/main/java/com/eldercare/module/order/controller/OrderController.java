@@ -44,6 +44,7 @@ public class OrderController {
     private String uploadBaseDir;
 
     @PostMapping("/orders")
+    @PreAuthorize("hasAnyRole('ELDER', 'FAMILY', 'GRID_WORKER', 'ADMIN')")
     @RateLimit(key = "order:create", windowSeconds = 2, maxRequests = 2, limitType = RateLimit.LimitType.USER, message = "工单提交处理中，请勿重复点击")
     public Result<ServiceOrderVO> createOrder(@Valid @RequestBody CreateOrderRequest req) {
         return Result.success("助老工单提交成功，已预冻结对应额度", orderService.createOrder(
@@ -122,6 +123,9 @@ public class OrderController {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "上传图片不能为空");
         }
+        if (file.getSize() > 5L * 1024 * 1024) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "单张现场照片大小不能超过 5MB");
+        }
         String ct = file.getContentType();
         if (ct == null || (!ct.contains("jpeg") && !ct.contains("png") && !ct.contains("webp") && !ct.contains("jpg"))) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "仅支持 JPG/PNG/WEBP 图片格式");
@@ -154,9 +158,10 @@ public class OrderController {
     }
 
     @PostMapping("/orders/{id}/evaluate")
+    @PreAuthorize("hasAnyRole('ELDER', 'FAMILY', 'GRID_WORKER', 'ADMIN')")
     public Result<ServiceOrderVO> evaluateOrder(@PathVariable Long id, @Valid @RequestBody EvaluateRequest req) {
         ServiceOrderVO vo = orderService.evaluateOrder(
-                id, SecurityUtils.currentUser().getUserId(),
+                id, SecurityUtils.currentUser(),
                 req.getElderRating(), req.getElderComment(),
                 req.isComplaint(), req.getComplaintReason(), false);
         String msg = "REVIEW_REQUIRED".equals(vo.getStatus())

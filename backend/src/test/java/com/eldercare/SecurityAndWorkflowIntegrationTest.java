@@ -315,6 +315,45 @@ class SecurityAndWorkflowIntegrationTest {
         assertTrue(tDashWarm < 100, "大屏 Redis 缓存命中应 < 100ms");
     }
 
+    @Test
+    void testAuthorizationBoundariesAndHardeningEndpoints() throws Exception {
+        String volToken = loginAs("vol01");
+
+        // 1. 纯志愿者越权查阅他人老人档案 -> 403
+        mockMvc.perform(get("/api/v1/elders/2")
+                        .header("Authorization", "Bearer " + volToken))
+                .andExpect(status().isForbidden());
+
+        // 2. 纯志愿者越权查阅他人时间银行账户 -> 403
+        mockMvc.perform(get("/api/v1/timebank/account?elderId=2")
+                        .header("Authorization", "Bearer " + volToken))
+                .andExpect(status().isForbidden());
+
+        // 3. 纯志愿者试图借 ELDER_SELF 渠道代他人下单 -> 403
+        mockMvc.perform(post("/api/v1/orders")
+                        .header("Authorization", "Bearer " + volToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"elderId\":2,\"categoryId\":1,\"orderChannel\":\"ELDER_SELF\",\"remark\":\"越权测试\"}"))
+                .andExpect(status().isForbidden());
+
+        // 4. 纯志愿者调用评价接口 -> 403（杜绝自评自结）
+        mockMvc.perform(post("/api/v1/orders/1/evaluate")
+                        .header("Authorization", "Bearer " + volToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"elderRating\":5,\"elderComment\":\"自评测试\",\"complaint\":false}"))
+                .andExpect(status().isForbidden());
+
+        // 5. OpenAPI 3 与 Actuator 健康探针匿名可访问 -> 200
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.openapi").exists());
+
+        System.out.println("[TEST_HARDENING] 越权读取403 / ELDER_SELF防绕过403 / 志愿者防自评403 / Actuator与OpenAPI 全部通过");
+    }
+
     @FunctionalInterface
     interface CheckedRunnable {
         void run() throws Exception;

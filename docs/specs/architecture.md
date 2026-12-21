@@ -236,7 +236,8 @@ $$S_i = w_1 D_i + w_2 K_i + w_3 R_i + w_4 L_i, \qquad \sum_{k=1}^{4} w_k = 1,\; 
 | :--- | :--- | :--- | :--- |
 | `auth:blacklist:{jti}` | String | 与 JWT 剩余有效期一致 | 用户退出登录或禁用账号后的 JWT 黑名单 |
 | `lock:order:grab:{orderId}` | Redisson RLock | 自动看门狗 / `finally` 释放 | 公海抢单分布式互斥锁 |
-| `sys:config:{configGroup}` | Hash / String | 30 分钟（后台修改主动删除） | 推荐权重、风控阈值、补贴规则配置缓存 |
+| `sys:config:key:{configKey}` | String | 30 分钟（后台修改主动删除） | 推荐权重、风控阈值、补贴规则配置缓存 |
+| `eldercare:ratelimit:{biz}:{subject}` | String (Counter) | 按 `@RateLimit.windowSeconds` 自动过期 | 登录 IP 限流与下单/转赠/兑换用户级防重提交 |
 | `dashboard:stats:{panel}:{gridId}` | String (JSON) | 60 秒（支持大屏手动刷新参数） | ECharts 态势感知大屏聚合查询短时缓存 |
 
 **核心定时任务（Spring `@Scheduled`）**：

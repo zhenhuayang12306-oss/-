@@ -42,6 +42,7 @@ public class ElderProfileVO implements ElderDataScoped {
     private String chronicDiseases;
 
     private String emergencyContactName;
+    @Sensitive(SensitiveType.PHONE)
     private String emergencyContactPhone;
     private boolean hasLoginAccount;
 

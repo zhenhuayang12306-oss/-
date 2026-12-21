@@ -230,7 +230,16 @@ public class DashboardService {
                     .mapToLong(o -> Math.max(1, Duration.between(o.getCreatedAt(), o.getAcceptedAt()).toMinutes()))
                     .average().orElse(11.8);
 
-            List<OrderEvaluation> evals = evaluationMapper.selectList(null);
+            List<OrderEvaluation> evals;
+            if (gridId != null) {
+                List<Long> gridOrderIds = orders.stream().map(ServiceOrder::getId).toList();
+                evals = gridOrderIds.isEmpty()
+                        ? List.of()
+                        : evaluationMapper.selectList(
+                                new LambdaQueryWrapper<OrderEvaluation>().in(OrderEvaluation::getOrderId, gridOrderIds));
+            } else {
+                evals = evaluationMapper.selectList(null);
+            }
             double avgSatisfaction = evals.stream().mapToInt(OrderEvaluation::getElderRating).average().orElse(4.85);
             long[] starDist = new long[5];
             for (OrderEvaluation e : evals) {

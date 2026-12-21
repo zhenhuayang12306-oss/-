@@ -11,7 +11,7 @@
 
 ### 1.1 通信协议与鉴权头
 - **数据格式**：请求与响应除文件上传（`multipart/form-data`）外，均采用 `application/json;charset=UTF-8`。
-- **身份认证**：除 `/api/v1/auth/login` 与静态水印资源 `/uploads/**` 外，所有接口须在 HTTP Header 携带无状态 JWT 令牌：
+- **身份认证**：除 `/api/v1/auth/login`、静态水印资源 `/uploads/**`、OpenAPI 文档 `/v3/api-docs/**` & `/swagger-ui/**` 及健康探针 `/actuator/health` & `/actuator/info` 外，所有接口须在 HTTP Header 携带无状态 JWT 令牌：
   ```http
   Authorization: Bearer <accessToken>
   ```
@@ -58,6 +58,7 @@
 | `42202` | 422 | `ACTIVE_ORDER_LIMIT` | 志愿者在途工单数已达上限（默认 3 单），禁止囤单 |
 | `42203` | 422 | `FAMILY_BIND_INVALID` | 未建立有效亲情绑定关系，禁止代客下单或代际转赠 |
 | `42204` | 422 | `ORDER_STATUS_INVALID` | 当前工单状态不允许执行此流转动作（如已接单后不可直接撤单） |
+| `42901` | 429 | `TOO_MANY_REQUESTS` | Redis AOP 限流或防重复提交拦截（登录 IP 限流、下单/转赠/兑换短窗防抖） |
 | `42205` | 422 | `WEIGHT_SUM_INVALID` | 推荐派单 4 项权重之和不等于 1.0 |
 | `42206` | 422 | `VERIFY_CODE_INVALID` | 8 位核销码不存在或已核销/已取消 |
 | `50000` | 500 | `INTERNAL_ERROR` | 服务器内部异常（隐藏底层堆栈，仅返回 `traceId`） |

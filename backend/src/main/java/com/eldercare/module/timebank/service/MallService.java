@@ -1,6 +1,7 @@
 package com.eldercare.module.timebank.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.eldercare.common.exception.BusinessException;
 import com.eldercare.common.result.ErrorCode;
@@ -81,7 +82,8 @@ public class MallService {
         }
 
         BigDecimal totalCoins = item.getRequiredCoins().multiply(BigDecimal.valueOf(quantity));
-        String exchangeNo = "EXC" + System.currentTimeMillis();
+        String exchangeNo = "EXC" + System.currentTimeMillis()
+                + String.format("%04d", java.util.concurrent.ThreadLocalRandom.current().nextInt(10000));
         TimeBankAccount acct = ledgerService.deductCoinsForMall(userId, exchangeNo, totalCoins, item.getItemName());
 
         MallExchangeOrder order = new MallExchangeOrder();
@@ -107,8 +109,15 @@ public class MallService {
         if (!"PENDING_VERIFY".equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID, "仅待核销订单支持撤单退币");
         }
+        // 原子条件状态更新：防并发双击撤单导致重复退币与库存双倍回补
+        int updated = exchangeOrderMapper.update(null, new LambdaUpdateWrapper<MallExchangeOrder>()
+                .eq(MallExchangeOrder::getId, exchangeId)
+                .eq(MallExchangeOrder::getStatus, "PENDING_VERIFY")
+                .set(MallExchangeOrder::getStatus, "CANCELLED"));
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT, "该兑换单已被处理，请勿重复撤单");
+        }
         order.setStatus("CANCELLED");
-        exchangeOrderMapper.updateById(order);
 
         MallItem item = mallItemMapper.selectById(order.getItemId());
         if (item != null) {
@@ -126,10 +135,19 @@ public class MallService {
         if (order == null || !"PENDING_VERIFY".equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
         }
+        LocalDateTime now = LocalDateTime.now();
+        int updated = exchangeOrderMapper.update(null, new LambdaUpdateWrapper<MallExchangeOrder>()
+                .eq(MallExchangeOrder::getId, order.getId())
+                .eq(MallExchangeOrder::getStatus, "PENDING_VERIFY")
+                .set(MallExchangeOrder::getStatus, "VERIFIED")
+                .set(MallExchangeOrder::getVerifiedBy, operatorId)
+                .set(MallExchangeOrder::getVerifiedAt, now));
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.VERIFY_CODE_INVALID);
+        }
         order.setStatus("VERIFIED");
         order.setVerifiedBy(operatorId);
-        order.setVerifiedAt(LocalDateTime.now());
-        exchangeOrderMapper.updateById(order);
+        order.setVerifiedAt(now);
         return order;
     }
 

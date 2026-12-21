@@ -26,6 +26,7 @@ import com.eldercare.module.timebank.service.TimeBankLedgerService;
 import com.eldercare.security.LoginUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +36,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 
 @Service
@@ -56,6 +58,7 @@ public class OrderService {
     private final SysConfigService sysConfigService;
     private final OrderGrabService orderGrabService;
     private final ObjectMapper objectMapper;
+    private final ApplicationContext applicationContext;
 
     /**
      * 三渠道统一提报助老工单（老人自主 / 子女代办 / 网格员代理登记）+ 双轨资产预冻结
@@ -66,10 +69,11 @@ public class OrderService {
                                       BigDecimal customHours, String remark, LoginUser creator) {
         ElderProfile elder;
         if ("ELDER_SELF".equals(orderChannel)) {
+            // 严禁回退使用请求体中的任意 elderId，防止非老人账号绕过亲情/网格校验代他人冻结资产
             elder = elderMapper.selectOne(
                     new LambdaQueryWrapper<ElderProfile>().eq(ElderProfile::getUserId, creator.getUserId()));
-            if (elder == null && elderId != null) {
-                elder = elderMapper.selectById(elderId);
+            if (elder == null) {
+                throw new BusinessException(ErrorCode.ACCESS_DENIED, "当前账号未关联老人档案，无法使用老人自主下单渠道");
             }
         } else {
             if (elderId == null) {
@@ -107,7 +111,7 @@ public class OrderService {
         BigDecimal estCoins = estHours.multiply(factor).multiply(BigDecimal.TEN).setScale(2, RoundingMode.HALF_UP);
 
         String orderNo = "ORD" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss"))
-                + String.format("%03d", new Random().nextInt(1000));
+                + String.format("%05d", ThreadLocalRandom.current().nextInt(100000));
 
         // 优先冻结公益补贴、不足部分冻结时间币
         TimeBankLedgerService.FreezeAllocation freeze = ledgerService.freezeForOrder(elder.getId(), orderNo, estCoins);
@@ -232,8 +236,16 @@ public class OrderService {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         }
         ElderProfile elder = elderMapper.selectById(order.getElderId());
-        if (elder != null && (Objects.equals(elder.getUserId(), user.getUserId())
-                || elderService.isFamilyBound(user.getUserId(), elder.getId()))) {
+        boolean isSelf = elder != null && Objects.equals(elder.getUserId(), user.getUserId());
+        boolean isBound = elder != null && elderService.isFamilyBound(user.getUserId(), elder.getId());
+        boolean isCreator = Objects.equals(order.getCreatorUserId(), user.getUserId());
+        boolean isAssignedVol = Objects.equals(order.getVolunteerUserId(), user.getUserId());
+        boolean isStaff = user.hasRole("ROLE_ADMIN") || user.hasRole("ROLE_GRID_WORKER");
+        boolean isPoolVisible = "PENDING".equals(order.getStatus()) && user.hasRole("ROLE_VOLUNTEER");
+        if (!isSelf && !isBound && !isCreator && !isAssignedVol && !isStaff && !isPoolVisible) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "无权查阅非本人参与的助老工单");
+        }
+        if (isSelf || isBound) {
             SensitiveContextHolder.allowElderId(elder.getId());
         }
         return batchToVO(List.of(order), true).get(0);
@@ -296,7 +308,9 @@ public class OrderService {
 
         order.setStatus("IN_SERVICE");
         order.setCheckinAt(LocalDateTime.now());
-        orderMapper.updateById(order);
+        if (orderMapper.updateById(order) == 0) {
+            throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+        }
         return log;
     }
 
@@ -316,6 +330,9 @@ public class OrderService {
         }
         if (photoUrls == null || photoUrls.isEmpty()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "完工签出必须上传至少 1 张加盖水印的现场照片");
+        }
+        if (photoUrls.size() > 3) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "完工签出最多上传 3 张现场照片");
         }
 
         double distMeters = GeoDistanceUtil.distanceMeters(
@@ -349,7 +366,9 @@ public class OrderService {
         order.setCheckoutAt(now);
         order.setActualMinutes(actualMinutes);
         order.setStatus("WAIT_EVALUATE");
-        orderMapper.updateById(order);
+        if (orderMapper.updateById(order) == 0) {
+            throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+        }
 
         // 完工后立即释放志愿者在途单计数
         volunteerProfileMapper.decrementActiveOrderCount(volunteerUserId);
@@ -360,13 +379,33 @@ public class OrderService {
      * 老人/子女提交服务评价与申诉 + 三类风控规则引擎自动拦截分流
      */
     @Transactional(rollbackFor = Exception.class)
-    public ServiceOrderVO evaluateOrder(Long orderId, Long evaluatorUserId, int rating,
+    public ServiceOrderVO evaluateOrder(Long orderId, LoginUser evaluator, int rating,
                                         String comment, boolean isComplaint, String complaintReason,
                                         boolean isAutoRated) {
         ServiceOrder order = orderMapper.selectById(orderId);
         if (order == null) throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         if (!"WAIT_EVALUATE".equals(order.getStatus())) {
             throw new BusinessException(ErrorCode.ORDER_STATUS_INVALID, "当前工单不处于待评价状态");
+        }
+
+        Long evaluatorUserId = null;
+        if (!isAutoRated) {
+            if (evaluator == null) {
+                throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            }
+            evaluatorUserId = evaluator.getUserId();
+            // 严禁接单志愿者本人评价自己履约的工单（防止刷单自评自结）
+            if (Objects.equals(order.getVolunteerUserId(), evaluatorUserId)) {
+                throw new BusinessException(ErrorCode.ACCESS_DENIED, "接单志愿者不可对本人履约工单进行评价");
+            }
+            ElderProfile elder = elderMapper.selectById(order.getElderId());
+            boolean isSelf = elder != null && Objects.equals(elder.getUserId(), evaluatorUserId);
+            boolean isBound = elder != null && elderService.isFamilyBound(evaluatorUserId, elder.getId());
+            boolean isCreator = Objects.equals(order.getCreatorUserId(), evaluatorUserId);
+            boolean isStaff = evaluator.hasRole("ROLE_ADMIN") || evaluator.hasRole("ROLE_GRID_WORKER");
+            if (!isSelf && !isBound && !isCreator && !isStaff) {
+                throw new BusinessException(ErrorCode.ACCESS_DENIED, "仅受益老人、已绑定亲属、下单人或社区人员可提交评价");
+            }
         }
 
         OrderEvaluation eval = new OrderEvaluation();
@@ -378,9 +417,6 @@ public class OrderService {
         eval.setComplaintReason(complaintReason);
         eval.setIsAutoRated(isAutoRated ? 1 : 0);
         evaluationMapper.insert(eval);
-
-        // 更新志愿者平均分
-        refreshVolunteerAvgRating(order.getVolunteerUserId(), rating);
 
         // ========== 三类异常自动拦截风控引擎 ==========
         List<String> risks = new ArrayList<>();
@@ -403,7 +439,7 @@ public class OrderService {
         if (failedGeo > 0) risks.add("GEOFENCE_EXCEED");
 
         if (!risks.isEmpty()) {
-            // 触发异常拦截：暂停时间币结算，转入居委会管理员人工复核队列
+            // 触发异常拦截：先用乐观锁更新工单状态，暂停时间币结算，转入居委会管理员人工复核队列
             String riskJson;
             try {
                 riskJson = objectMapper.writeValueAsString(risks);
@@ -413,7 +449,9 @@ public class OrderService {
             order.setRiskFlag(1);
             order.setRiskReasons(riskJson);
             order.setStatus("REVIEW_REQUIRED");
-            orderMapper.updateById(order);
+            if (orderMapper.updateById(order) == 0) {
+                throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+            }
 
             OrderAnomalyReview review = new OrderAnomalyReview();
             review.setOrderId(orderId);
@@ -421,17 +459,21 @@ public class OrderService {
             review.setDecision("PENDING");
             anomalyReviewMapper.insert(review);
         } else {
-            // 风控正常：自动结算并归档 COMPLETED
+            // 风控正常：先以乐观锁抢占 COMPLETED 状态，校验影响行数后再执行账务结算，彻底杜绝并发双花
             BigDecimal hours = order.getEstimatedHours();
             BigDecimal settled = order.getEstimatedCoins();
+            order.setSettledCoins(settled);
+            order.setStatus("COMPLETED");
+            order.setCompletedAt(LocalDateTime.now());
+            if (orderMapper.updateById(order) == 0) {
+                throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+            }
+
             ledgerService.settleOrder(
                     order.getElderId(), order.getVolunteerUserId(), order.getOrderNo(),
                     order.getFrozenSubsidyAmount(), order.getFrozenCoinAmount(),
                     settled, hours);
-            order.setSettledCoins(settled);
-            order.setStatus("COMPLETED");
-            order.setCompletedAt(LocalDateTime.now());
-            orderMapper.updateById(order);
+            refreshVolunteerAvgRating(order.getVolunteerUserId(), rating);
             incrementVolunteerCompleted(order.getVolunteerUserId());
         }
         return batchToVO(List.of(orderMapper.selectById(orderId)), true).get(0);
@@ -491,13 +533,16 @@ public class OrderService {
         review.setReviewedAt(LocalDateTime.now());
 
         if ("REJECTED".equals(decision)) {
-            // 裁定无效/刷单：原路退还老人冻结额度，不发放时间币并记录志愿者违约
-            ledgerService.unfreezeForOrder(order.getElderId(), order.getOrderNo(),
-                    order.getFrozenSubsidyAmount(), order.getFrozenCoinAmount(), "异常复核驳回判定无效服务");
+            // 先以乐观锁抢占 REJECTED 状态，防止并发重复退币
             order.setSettledCoins(BigDecimal.ZERO);
             order.setStatus("REJECTED");
             order.setCompletedAt(LocalDateTime.now());
-            orderMapper.updateById(order);
+            if (orderMapper.updateById(order) == 0) {
+                throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+            }
+            // 裁定无效/刷单：原路退还老人冻结额度，不发放时间币并记录志愿者违约
+            ledgerService.unfreezeForOrder(order.getElderId(), order.getOrderNo(),
+                    order.getFrozenSubsidyAmount(), order.getFrozenCoinAmount(), "异常复核驳回判定无效服务");
 
             VolunteerProfile vp = volunteerProfileMapper.selectOne(
                     new LambdaQueryWrapper<VolunteerProfile>().eq(VolunteerProfile::getUserId, order.getVolunteerUserId()));
@@ -514,14 +559,23 @@ public class OrderService {
             review.setAdjustedMinutes(adjustedMinutes);
             review.setAdjustedCoins(finalCoins);
 
+            // 先以乐观锁抢占 COMPLETED 状态，再执行账务入账，彻底杜绝并发双花
+            order.setSettledCoins(finalCoins);
+            order.setStatus("COMPLETED");
+            order.setCompletedAt(LocalDateTime.now());
+            if (orderMapper.updateById(order) == 0) {
+                throw new BusinessException(ErrorCode.OPTIMISTIC_LOCK_CONFLICT);
+            }
+
             ledgerService.settleOrder(
                     order.getElderId(), order.getVolunteerUserId(), order.getOrderNo(),
                     order.getFrozenSubsidyAmount(), order.getFrozenCoinAmount(),
                     finalCoins, finalHours);
-            order.setSettledCoins(finalCoins);
-            order.setStatus("COMPLETED");
-            order.setCompletedAt(LocalDateTime.now());
-            orderMapper.updateById(order);
+            OrderEvaluation eval = evaluationMapper.selectOne(
+                    new LambdaQueryWrapper<OrderEvaluation>().eq(OrderEvaluation::getOrderId, orderId));
+            if (eval != null && eval.getElderRating() != null) {
+                refreshVolunteerAvgRating(order.getVolunteerUserId(), eval.getElderRating());
+            }
             incrementVolunteerCompleted(order.getVolunteerUserId());
         }
         anomalyReviewMapper.updateById(review);
@@ -529,7 +583,7 @@ public class OrderService {
     }
 
     /**
-     * 定时任务：自动处理超过 48 小时未评价工单（默认 5 星好评并执行风控与结算）
+     * 定时任务：自动处理超过 48 小时未评价工单（通过 Spring AOP 代理调用确保 @Transactional 生效）
      */
     public int autoEvaluateExpiredOrders() {
         int hours = sysConfigService.getInt("order.auto_evaluate_hours", 48);
@@ -537,10 +591,11 @@ public class OrderService {
         List<ServiceOrder> expired = orderMapper.selectList(new LambdaQueryWrapper<ServiceOrder>()
                 .eq(ServiceOrder::getStatus, "WAIT_EVALUATE")
                 .le(ServiceOrder::getCheckoutAt, deadline));
+        OrderService proxy = applicationContext.getBean(OrderService.class);
         int processed = 0;
         for (ServiceOrder o : expired) {
             try {
-                evaluateOrder(o.getId(), null, 5, "超时系统自动默认好评", false, null, true);
+                proxy.evaluateOrder(o.getId(), null, 5, "超时系统自动默认好评", false, null, true);
                 processed++;
             } catch (Exception ignored) {}
         }
@@ -554,7 +609,7 @@ public class OrderService {
         if (vp == null) return;
         int n = vp.getCompletedOrderCount() != null ? vp.getCompletedOrderCount() : 0;
         double oldAvg = vp.getAvgRating() != null ? vp.getAvgRating().doubleValue() : 5.0;
-        double updated = (oldAvg * Math.max(1, n) + newRating) / (Math.max(1, n) + 1);
+        double updated = (n <= 0) ? newRating : ((oldAvg * n + newRating) / (n + 1));
         vp.setAvgRating(BigDecimal.valueOf(updated).setScale(2, RoundingMode.HALF_UP));
         volunteerProfileMapper.updateById(vp);
     }

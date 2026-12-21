@@ -262,7 +262,17 @@ public class TimeBankLedgerService {
                         refundSub, before, after, null, "工单实际结算结余退回公益补贴");
             }
         } else {
-            // 管理员复核调增时长，补扣差额（若老人余额不足则社区兜底）
+            // 管理员复核调增时长：先记录已冻结额度的核销流水，再补扣差额（若老人余额不足则社区公益兜底并单独立流水）
+            if (fSub.compareTo(BigDecimal.ZERO) > 0) {
+                insertLedger(orderNo, elderAcct.getId(), "ORDER_SETTLE_OUT", "SUBSIDY", "OUT",
+                        fSub, elderAcct.getMonthlySubsidyBalance(), elderAcct.getMonthlySubsidyBalance(),
+                        volAcct.getId(), "复核调增核销原冻结公益补贴");
+            }
+            if (fCoin.compareTo(BigDecimal.ZERO) > 0) {
+                insertLedger(orderNo, elderAcct.getId(), "ORDER_SETTLE_OUT", "TIME_COIN", "OUT",
+                        fCoin, elderAcct.getTimeCoinBalance(), elderAcct.getTimeCoinBalance(),
+                        volAcct.getId(), "复核调增核销原冻结时间币");
+            }
             BigDecimal extra = settledCoins.subtract(totalFrozen);
             BigDecimal extraSub = elderAcct.getMonthlySubsidyBalance().min(extra);
             if (extraSub.compareTo(BigDecimal.ZERO) > 0) {
@@ -278,6 +288,12 @@ public class TimeBankLedgerService {
                 elderAcct.setTimeCoinBalance(before.subtract(extraCoin));
                 insertLedger(orderNo, elderAcct.getId(), "ORDER_SETTLE_OUT", "TIME_COIN", "OUT",
                         extraCoin, before, elderAcct.getTimeCoinBalance(), volAcct.getId(), "复核调增补扣时间币");
+            }
+            BigDecimal communityTopup = rem.subtract(extraCoin);
+            if (communityTopup.compareTo(BigDecimal.ZERO) > 0) {
+                insertLedger(orderNo, elderAcct.getId(), "SUBSIDY_GRANT", "SUBSIDY", "IN",
+                        communityTopup, elderAcct.getMonthlySubsidyBalance(), elderAcct.getMonthlySubsidyBalance(),
+                        volAcct.getId(), "复核调增余额不足部分由社区公益兜底补贴");
             }
         }
 

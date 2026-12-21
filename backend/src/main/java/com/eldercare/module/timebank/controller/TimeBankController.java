@@ -3,6 +3,7 @@ package com.eldercare.module.timebank.controller;
 import com.eldercare.common.ratelimit.RateLimit;
 import com.eldercare.common.result.PageResult;
 import com.eldercare.common.result.Result;
+import com.eldercare.module.elder.service.ElderService;
 import com.eldercare.module.timebank.entity.MallExchangeOrder;
 import com.eldercare.module.timebank.entity.MallItem;
 import com.eldercare.module.timebank.entity.TimeBankAccount;
@@ -32,10 +33,12 @@ public class TimeBankController {
 
     private final TimeBankLedgerService ledgerService;
     private final MallService mallService;
+    private final ElderService elderService;
 
     @GetMapping("/timebank/account")
     public Result<TimeBankAccount> getAccount(@RequestParam(required = false) Long elderId) {
         if (elderId != null) {
+            elderService.assertCanAccessElderAccount(elderId, SecurityUtils.currentUser());
             return Result.success(ledgerService.getElderAccount(elderId));
         }
         return Result.success(ledgerService.getOrCreateUserAccount(SecurityUtils.currentUser().getUserId()));
@@ -54,6 +57,7 @@ public class TimeBankController {
         if (Boolean.TRUE.equals(allAccounts) && user.hasRole("ROLE_ADMIN")) {
             accountId = null;
         } else if (elderId != null) {
+            elderService.assertCanAccessElderAccount(elderId, user);
             accountId = ledgerService.getElderAccount(elderId).getId();
         } else {
             accountId = ledgerService.getOrCreateUserAccount(user.getUserId()).getId();

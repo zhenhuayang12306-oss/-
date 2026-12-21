@@ -94,12 +94,33 @@ public class ElderService {
         if (elder == null) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
         }
-        // 本人或已绑定亲属放行对应老人 ID
-        if (Objects.equals(elder.getUserId(), currentUser.getUserId())
-                || isFamilyBound(currentUser.getUserId(), elderId)) {
+        boolean isSelf = Objects.equals(elder.getUserId(), currentUser.getUserId());
+        boolean isBound = isFamilyBound(currentUser.getUserId(), elderId);
+        boolean isStaff = currentUser.hasRole("ROLE_ADMIN") || currentUser.hasRole("ROLE_GRID_WORKER");
+        if (!isSelf && !isBound && !isStaff) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "无权查阅该老人健康档案");
+        }
+        // 本人或已审核通过的绑定亲属放行对应老人 ID
+        if (isSelf || isBound) {
             SensitiveContextHolder.allowElderId(elderId);
         }
         return toVO(elder);
+    }
+
+    /**
+     * 校验当前用户是否有权访问指定老人的时间银行账户与流水
+     */
+    public void assertCanAccessElderAccount(Long elderId, LoginUser currentUser) {
+        ElderProfile elder = elderMapper.selectById(elderId);
+        if (elder == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+        boolean isSelf = Objects.equals(elder.getUserId(), currentUser.getUserId());
+        boolean isBound = isFamilyBound(currentUser.getUserId(), elderId);
+        boolean isStaff = currentUser.hasRole("ROLE_ADMIN") || currentUser.hasRole("ROLE_GRID_WORKER");
+        if (!isSelf && !isBound && !isStaff) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "无权访问非本人或未绑定长辈的时间银行账户");
+        }
     }
 
     public ElderProfileVO getMyElderProfile(LoginUser currentUser) {
@@ -246,7 +267,11 @@ public class ElderService {
             return List.of();
         }
         List<Long> elderIds = binds.stream().map(FamilyElderBind::getElderId).toList();
-        elderIds.forEach(SensitiveContextHolder::allowElderId);
+        // 严格仅对已审核通过（APPROVED）的亲情绑定放行敏感信息明文，防止待审/驳回记录绕过脱敏
+        binds.stream()
+                .filter(b -> "APPROVED".equals(b.getBindStatus()))
+                .map(FamilyElderBind::getElderId)
+                .forEach(SensitiveContextHolder::allowElderId);
         Map<Long, ElderProfileVO> voMap = batchToVO(elderMapper.selectBatchIds(elderIds))
                 .stream().collect(Collectors.toMap(ElderProfileVO::getId, v -> v));
 

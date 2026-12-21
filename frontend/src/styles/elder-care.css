@@ -6,7 +6,7 @@
 
 html[data-theme="elder-care"] {
   --text-heading: 26px;
-  --text-body: 19px;
+  --text-body: 20px;
   --text-sm: 16px;
   --bg-page: #ffffff;
   --bg-surface: #ffffff;
@@ -19,7 +19,7 @@ html[data-theme="elder-care"] {
 }
 
 html[data-theme="elder-care"] .mobile-shell {
-  font-size: 19px !important;
+  font-size: 20px !important;
   line-height: 1.65;
   color: #090d14 !important;
   background-color: #ffffff !important;
@@ -29,7 +29,7 @@ html[data-theme="elder-care"] .mobile-shell h1,
 html[data-theme="elder-care"] .mobile-shell h2,
 html[data-theme="elder-care"] .mobile-shell h3,
 html[data-theme="elder-care"] .mobile-shell .section-title {
-  font-size: 25px !important;
+  font-size: 26px !important;
   font-weight: 800 !important;
   color: #090d14 !important;
   letter-spacing: -0.01em;
