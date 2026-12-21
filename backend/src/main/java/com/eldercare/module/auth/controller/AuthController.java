@@ -1,10 +1,12 @@
 package com.eldercare.module.auth.controller;
 
+import com.eldercare.common.ratelimit.RateLimit;
 import com.eldercare.common.result.PageResult;
 import com.eldercare.common.result.Result;
 import com.eldercare.module.auth.entity.SysUser;
 import com.eldercare.module.auth.service.AuthService;
 import com.eldercare.security.SecurityUtils;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "1. 认证与多角色 RBAC")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -23,6 +26,7 @@ public class AuthController {
     private final AuthService authService;
 
     @PostMapping("/auth/login")
+    @RateLimit(key = "auth:login", windowSeconds = 60, maxRequests = 30, limitType = RateLimit.LimitType.IP, message = "登录请求过于频繁，请 1 分钟后再试")
     public Result<Map<String, Object>> login(@Valid @RequestBody LoginRequest req) {
         return Result.success("登录成功", authService.login(req.getUsername(), req.getPassword()));
     }

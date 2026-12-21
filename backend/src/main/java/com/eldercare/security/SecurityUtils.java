@@ -12,9 +12,17 @@ public final class SecurityUtils {
     private SecurityUtils() {}
 
     public static LoginUser currentUser() {
+        LoginUser loginUser = currentUserOrNull();
+        if (loginUser == null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return loginUser;
+    }
+
+    public static LoginUser currentUserOrNull() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof LoginUser loginUser)) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            return null;
         }
         return loginUser;
     }

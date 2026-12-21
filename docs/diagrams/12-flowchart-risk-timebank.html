@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智慧社区居家养老互助服务系统 · 异常风控与时间银行结算决策流程图</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:      #f7f7f4;
+      --color-paper-2:    #ecece8;
+      --color-ink:        #2b2b2b;
+      --color-muted:      #4a4a4a;
+      --color-soft:       #5c5c5c;
+      --color-accent:     #111111;
+      --color-rule:       rgba(26,26,26,0.12);
+      --color-rule-solid: #b0b0b0;
+      --font-sans:        'Geist', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --font-serif:       'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+      --font-mono:        'Geist Mono', 'Noto Sans SC', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5rem 2rem;
+    }
+
+    .frame { max-width: 1060px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.2vw + 0.75rem, 1.95rem);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: var(--color-accent);
+      margin-bottom: 1.4rem;
+    }
+
+    svg { width: 100%; min-width: 980px; display: block; }
+
+    @media print {
+      body { padding: 0.5rem; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">FLOWCHART · 图 2 / 风控拦截与财务级结算（MONO-PRINT 论文印刷版）</p>
+    <h1>履约风控自动检测、人工复核与时间银行结算决策流程图</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 980 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="flowchart-risk-timebank-title flowchart-risk-timebank-desc">
+        <title id="flowchart-risk-timebank-title">履约风控自动检测、人工复核与时间银行结算决策流程图</title>
+        <desc id="flowchart-risk-timebank-desc">展示助老工单完工签出并评价后，系统自动检测地理围栏、服务时长与低星申诉三类异常，分别进入自动结算双指标账本或冻结转居委会人工复核裁定，最终通过乐观锁事务写入不可篡改流水的完整分支逻辑。</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4a4a4a"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#111111"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#111111"/>
+          </marker>
+        </defs>
+
+        <!-- Clean print off-white background -->
+        <rect width="100%" height="100%" fill="#f7f7f4"/>
+
+        <!-- ================================================================
+             CONNECTORS (Drawn BEFORE shapes; strictly orthogonal, r=8)
+             ================================================================ -->
+
+        <!-- 1. Start (480, 76) -> D1 top (480, 124) -->
+        <line x1="480" y1="76" x2="480" y2="124" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 2. D1 left (352, 172) -> Step A top (192, 268) -->
+        <path d="M 352 172 L 200 172 A 8 8 0 0 0 192 180 L 192 268" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+        <rect x="236" y="148" width="76" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="274" y="159" fill="#111111" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">否 · 正常履约</text>
+
+        <!-- 3. D1 right (608, 172) -> Step B top (756, 268) -->
+        <path d="M 608 172 L 748 172 A 8 8 0 0 1 756 180 L 756 268" fill="none" stroke="#4a4a4a" stroke-width="1.4" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="644" y="148" width="76" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="682" y="159" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">是 · 触发异常</text>
+
+        <!-- 4. Step B bottom (756, 332) -> D2 top (756, 380) -->
+        <line x1="756" y1="332" x2="756" y2="380" stroke="#4a4a4a" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+        <!-- 5. D2 left (644, 424) -> Step C right (572, 424) -->
+        <line x1="644" y1="424" x2="572" y2="424" stroke="#4a4a4a" stroke-width="1.4" marker-end="url(#arrow)"/>
+        <rect x="576" y="400" width="64" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="608" y="411" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">通过/调时长</text>
+
+        <!-- 6. D2 bottom (756, 468) -> Step D top (756, 516) -->
+        <line x1="756" y1="468" x2="756" y2="516" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="766" y="484" width="60" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="796" y="495" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">驳回判刷单</text>
+
+        <!-- 7. Step A bottom (192, 332) -> End top-left (192, 520) -->
+        <line x1="192" y1="332" x2="192" y2="520" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 8. Step C bottom (472, 456) -> End top-right (472, 520) -->
+        <line x1="472" y1="456" x2="472" y2="520" stroke="#4a4a4a" stroke-width="1.4" marker-end="url(#arrow)"/>
+
+        <!-- 9. Step D left (648, 548) -> End right (572, 548) -->
+        <line x1="648" y1="548" x2="572" y2="548" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="580" y="524" width="60" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="610" y="535" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">写退回流水</text>
+
+        <!-- ================================================================
+             NODES (8 nodes; shape encodes type: Oval / Diamond / Rect)
+             ================================================================ -->
+
+        <!-- 1. Start Oval -->
+        <rect x="352" y="32" width="256" height="44" rx="22" fill="#f7f7f4" stroke="#2b2b2b" stroke-width="1.2"/>
+        <text x="480" y="58" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">完工签出（水印照）并提交评价</text>
+
+        <!-- 2. Diamond 1: 三类风控自动检测 — FOCAL #1 -->
+        <polygon points="480,124 608,172 480,220 352,172" fill="#f7f7f4"/>
+        <polygon points="480,124 608,172 480,220 352,172" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
+        <text x="480" y="168" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">触发三类风控？</text>
+        <text x="480" y="185" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">偏离&gt;200m / 时长 / ≤2星</text>
+
+        <!-- 3. Step A: 正常自动结算 -->
+        <rect x="88" y="268" width="208" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="88" y="268" width="208" height="64" rx="6" fill="#f7f7f4" stroke="#2b2b2b" stroke-width="1.2"/>
+        <text x="192" y="296" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">自动结算双指标账本</text>
+        <text x="192" y="314" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">实扣冻结 · 币与工时入账</text>
+
+        <!-- 4. Step B: 冻结结算并转人工复核 -->
+        <rect x="648" y="268" width="216" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="648" y="268" width="216" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.2"/>
+        <text x="756" y="296" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">暂停结算 · 转人工复核</text>
+        <text x="756" y="314" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">核查水印现场照与围栏距离</text>
+
+        <!-- 5. Diamond 2: 管理员裁定结果 -->
+        <polygon points="756,380 868,424 756,468 644,424" fill="#f7f7f4"/>
+        <polygon points="756,380 868,424 756,468 644,424" fill="#f7f7f4" stroke="#2b2b2b" stroke-width="1.2"/>
+        <text x="756" y="422" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">管理员裁定结论</text>
+        <text x="756" y="438" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">原样 / 调时长 / 驳回</text>
+
+        <!-- 6. Step C: 按核定币额入账 -->
+        <rect x="372" y="392" width="200" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="372" y="392" width="200" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.2"/>
+        <text x="472" y="420" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">按核定币额入账</text>
+        <text x="472" y="438" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">结转时间币 · 差额原路退还</text>
+
+        <!-- 7. Step D: 驳回并退还老人额度 -->
+        <rect x="648" y="516" width="216" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="648" y="516" width="216" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.2" stroke-dasharray="5,3"/>
+        <text x="756" y="544" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">解冻并退还老人额度</text>
+        <text x="756" y="562" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">不计志愿工时 · 留痕风控记录</text>
+
+        <!-- 8. End Oval: 乐观锁写不可篡改流水 — FOCAL #2 -->
+        <rect x="88" y="520" width="484" height="56" rx="28" fill="#f7f7f4"/>
+        <rect x="88" y="520" width="484" height="56" rx="28" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
+        <text x="330" y="545" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">数据库乐观锁（version）+ 事务写入不可篡改账务流水</text>
+        <text x="330" y="563" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">开放子女亲情转赠 · 爱心驿站 8 位核销码兑换 · 大屏统计刷新</text>
+
+        <!-- ================================================================
+             HORIZONTAL LEGEND STRIP AT BOTTOM
+             ================================================================ -->
+        <line x1="28" y1="604" x2="952" y2="604" stroke="rgba(26,26,26,0.16)" stroke-width="0.9"/>
+        <text x="28" y="628" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" letter-spacing="0.14em">图例 LEGEND</text>
+
+        <!-- Start/End Oval -->
+        <rect x="140" y="618" width="24" height="14" rx="7" fill="#f7f7f4" stroke="#2b2b2b" stroke-width="1.2"/>
+        <text x="172" y="628" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">起止 / 归档节点</text>
+
+        <!-- Decision Diamond -->
+        <polygon points="312,617 322,625 312,633 302,625" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.4"/>
+        <text x="330" y="628" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">条件判定节点</text>
+
+        <!-- Process Step -->
+        <rect x="448" y="618" width="20" height="14" rx="3" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.2"/>
+        <text x="476" y="628" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">业务处理步骤</text>
+
+        <!-- Normal path -->
+        <line x1="596" y1="625" x2="628" y2="625" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+        <text x="636" y="628" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">正常结算主路</text>
+
+        <!-- Exception path -->
+        <line x1="744" y1="625" x2="776" y2="625" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="784" y="628" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">异常拦截 / 驳回路径</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

@@ -2,6 +2,7 @@ package com.eldercare.module.dashboard.controller;
 
 import com.eldercare.common.result.Result;
 import com.eldercare.module.dashboard.service.DashboardService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+@Tag(name = "5. 老龄态势感知大屏")
 @RestController
 @RequestMapping("/api/v1/dashboard")
 @PreAuthorize("hasAnyRole('ADMIN', 'GRID_WORKER')")

@@ -1,5 +1,6 @@
 package com.eldercare.module.timebank.controller;
 
+import com.eldercare.common.ratelimit.RateLimit;
 import com.eldercare.common.result.PageResult;
 import com.eldercare.common.result.Result;
 import com.eldercare.module.timebank.entity.MallExchangeOrder;
@@ -10,6 +11,7 @@ import com.eldercare.module.timebank.service.MallService;
 import com.eldercare.module.timebank.service.TimeBankLedgerService;
 import com.eldercare.security.LoginUser;
 import com.eldercare.security.SecurityUtils;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -22,6 +24,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "4. 时间银行与爱心驿站")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -60,6 +63,7 @@ public class TimeBankController {
 
     @PostMapping("/timebank/transfer")
     @PreAuthorize("hasAnyRole('FAMILY', 'VOLUNTEER')")
+    @RateLimit(key = "timebank:transfer", windowSeconds = 3, maxRequests = 2, limitType = RateLimit.LimitType.USER, message = "亲情转赠处理中，请勿重复提交")
     public Result<Map<String, Object>> transfer(@Valid @RequestBody TransferRequest req) {
         String bizNo = ledgerService.transferToElder(
                 SecurityUtils.currentUser().getUserId(),
@@ -91,6 +95,7 @@ public class TimeBankController {
     }
 
     @PostMapping("/mall/exchanges")
+    @RateLimit(key = "mall:exchange", windowSeconds = 3, maxRequests = 2, limitType = RateLimit.LimitType.USER, message = "物资兑换处理中，请勿重复提交")
     public Result<MallExchangeOrder> exchange(@Valid @RequestBody ExchangeRequest req) {
         return Result.success("兑换成功，请凭 8 位核销码到爱心驿站领取",
                 mallService.exchange(SecurityUtils.currentUser().getUserId(), req.getItemId(), req.getQuantity()));

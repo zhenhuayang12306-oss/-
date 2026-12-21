@@ -15,6 +15,7 @@ import com.eldercare.module.system.mapper.CommunityGridMapper;
 import com.eldercare.module.system.mapper.SensitiveAuditLogMapper;
 import com.eldercare.module.system.service.SysConfigService;
 import com.eldercare.security.SecurityUtils;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +25,7 @@ import java.math.BigDecimal;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Tag(name = "6. 社区网格、算法调参与审计日志")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor

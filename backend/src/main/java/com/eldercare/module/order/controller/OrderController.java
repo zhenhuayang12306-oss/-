@@ -1,6 +1,7 @@
 package com.eldercare.module.order.controller;
 
 import com.eldercare.common.exception.BusinessException;
+import com.eldercare.common.ratelimit.RateLimit;
 import com.eldercare.common.result.ErrorCode;
 import com.eldercare.common.result.PageResult;
 import com.eldercare.common.result.Result;
@@ -10,6 +11,7 @@ import com.eldercare.module.order.service.OrderService;
 import com.eldercare.module.order.service.RecommendDispatchService;
 import com.eldercare.module.order.vo.ServiceOrderVO;
 import com.eldercare.security.SecurityUtils;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -29,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "3. 助老工单调度与履约复核")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
@@ -41,6 +44,7 @@ public class OrderController {
     private String uploadBaseDir;
 
     @PostMapping("/orders")
+    @RateLimit(key = "order:create", windowSeconds = 2, maxRequests = 2, limitType = RateLimit.LimitType.USER, message = "工单提交处理中，请勿重复点击")
     public Result<ServiceOrderVO> createOrder(@Valid @RequestBody CreateOrderRequest req) {
         return Result.success("助老工单提交成功，已预冻结对应额度", orderService.createOrder(
                 req.getElderId(), req.getCategoryId(), req.getOrderChannel(),

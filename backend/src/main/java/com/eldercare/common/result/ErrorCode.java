@@ -24,6 +24,7 @@ public enum ErrorCode {
     ORDER_STATUS_INVALID(42204, "当前工单状态不允许执行此操作"),
     WEIGHT_SUM_INVALID(42205, "推荐派单四项权重之和必须等于 1.0 且均不为负"),
     VERIFY_CODE_INVALID(42206, "8 位核销码无效或已核销/已取消"),
+    TOO_MANY_REQUESTS(42901, "请求过于频繁，请稍后再试"),
     INTERNAL_ERROR(50000, "服务器内部异常，请稍后重试");
 
     private final int code;

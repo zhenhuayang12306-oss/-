@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智慧社区居家养老互助服务系统 · 全局跨角色业务泳道图</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:      #f7f7f4;
+      --color-paper-2:    #ecece8;
+      --color-ink:        #2b2b2b;
+      --color-muted:      #4a4a4a;
+      --color-soft:       #5c5c5c;
+      --color-accent:     #111111;
+      --color-rule:       rgba(26,26,26,0.12);
+      --color-rule-solid: #b0b0b0;
+      --font-sans:        'Geist', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --font-serif:       'Instrument Serif', 'Noto Serif SC', Georgia, serif;
+      --font-mono:        'Geist Mono', 'Noto Sans SC', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5rem 2rem;
+    }
+
+    .frame { max-width: 1220px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.45rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.2vw + 0.75rem, 1.95rem);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: var(--color-accent);
+      margin-bottom: 1.4rem;
+    }
+
+    svg { width: 100%; min-width: 1160px; display: block; }
+
+    @media print {
+      body { padding: 0.5rem; }
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">SWIMLANE · 图 1 / 全局业务闭环（MONO-PRINT 论文印刷版）</p>
+    <h1>智慧社区居家养老互助服务系统 · 全链路跨角色泳道流程图</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 0 1160 584" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="swimlane-system-flow-title swimlane-system-flow-desc">
+        <title id="swimlane-system-flow-title">智慧社区居家养老互助服务系统全链路跨角色泳道流程图</title>
+        <desc id="swimlane-system-flow-desc">展示老人与家属、社区志愿者、网格员与管理员以及核心系统引擎四条泳道之间，从无手机建档与多渠道下单、公海抢单或四维智能派单、围栏水印履约、三维风控复核到时间银行双指标结算与爱心驿站核销的完整闭环。</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#4a4a4a"/>
+          </marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#111111"/>
+          </marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#111111"/>
+          </marker>
+        </defs>
+
+        <!-- Clean print off-white background -->
+        <rect width="100%" height="100%" fill="#f7f7f4"/>
+
+        <!-- ================================================================
+             4 Horizontal Swimlanes (Hairline dividers + left margin labels)
+             ================================================================ -->
+        <!-- Subtle alternating lane bands -->
+        <rect x="20" y="20" width="1120" height="120" fill="#f7f7f4"/>
+        <rect x="20" y="140" width="1120" height="120" fill="#ecece8" opacity="0.48"/>
+        <rect x="20" y="260" width="1120" height="120" fill="#f7f7f4"/>
+        <rect x="20" y="380" width="1120" height="120" fill="#ecece8" opacity="0.48"/>
+
+        <!-- Outer border & lane hairlines -->
+        <rect x="20" y="20" width="1120" height="480" rx="4" fill="none" stroke="#b0b0b0" stroke-width="1"/>
+        <line x1="152" y1="20" x2="152" y2="500" stroke="#b0b0b0" stroke-width="1"/>
+        <line x1="20" y1="140" x2="1140" y2="140" stroke="rgba(26,26,26,0.16)" stroke-width="1"/>
+        <line x1="20" y1="260" x2="1140" y2="260" stroke="rgba(26,26,26,0.16)" stroke-width="1"/>
+        <line x1="20" y1="380" x2="1140" y2="380" stroke="rgba(26,26,26,0.16)" stroke-width="1"/>
+
+        <!-- Lane Labels (left margin x=20..152, center=86) -->
+        <text x="86" y="74" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">老人 / 家属</text>
+        <text x="86" y="92" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">ELDER &amp; FAMILY</text>
+
+        <text x="86" y="194" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">社区志愿者</text>
+        <text x="86" y="212" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">VOLUNTEER</text>
+
+        <text x="86" y="314" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">网格员 / 管理员</text>
+        <text x="86" y="332" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">ADMIN &amp; GRID</text>
+
+        <text x="86" y="434" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">核心系统引擎</text>
+        <text x="86" y="452" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle" letter-spacing="0.12em">CORE ENGINE</text>
+
+        <!-- ================================================================
+             CONNECTORS (Drawn BEFORE boxes; 100% orthogonal, r=8 elbows)
+             ================================================================ -->
+
+        <!-- 1. N1 (256, 112) -> N2 (256, 408) straight vertical -->
+        <line x1="256" y1="112" x2="256" y2="408" stroke="#4a4a4a" stroke-width="1.4" marker-end="url(#arrow)"/>
+        <rect x="266" y="200" width="66" height="16" rx="2" fill="#ecece8"/>
+        <text x="299" y="211" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">提交预约单</text>
+
+        <!-- 2. N2 (336, 428) -> N4 (376, 200) orthogonal via x=356 -->
+        <path d="M 336 428 L 348 428 A 8 8 0 0 0 356 420 L 356 208 A 8 8 0 0 1 364 200 L 376 200" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 3. N2 (336, 452) -> N3 (456, 352) orthogonal via x=456 -->
+        <path d="M 336 452 L 448 452 A 8 8 0 0 0 456 444 L 456 352" fill="none" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="364" y="428" width="68" height="16" rx="2" fill="#ecece8"/>
+        <text x="398" y="439" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">无人抢单转派</text>
+
+        <!-- 4. N4 (536, 200) -> N5 (576, 200) straight horizontal (focal path) -->
+        <line x1="536" y1="200" x2="576" y2="200" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 5. N3 (536, 320) -> N5 (656, 232) orthogonal via x=656 -->
+        <path d="M 536 320 L 648 320 A 8 8 0 0 0 656 312 L 656 232" fill="none" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="556" y="296" width="64" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="588" y="307" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">定向指派</text>
+
+        <!-- 6. N5 (656, 168) -> N7 (656, 112) straight vertical -->
+        <line x1="656" y1="168" x2="656" y2="112" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 7. N7 (736, 80) -> N6 (776, 440) orthogonal via open gutter x=756 -->
+        <path d="M 736 80 L 748 80 A 8 8 0 0 1 756 88 L 756 432 A 8 8 0 0 0 764 440 L 776 440" fill="none" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 8. N6 (856, 408) -> N8 (856, 352) straight vertical (anomaly intercept) -->
+        <line x1="856" y1="408" x2="856" y2="352" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="866" y="380" width="54" height="16" rx="2" fill="#ecece8"/>
+        <text x="893" y="391" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">异常拦截</text>
+
+        <!-- 9. N6 (936, 440) -> N9 (968, 440) straight horizontal (normal settle) -->
+        <line x1="936" y1="440" x2="968" y2="440" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+
+        <!-- 10. N8 (936, 320) -> N9 (1048, 408) orthogonal via x=1048 -->
+        <path d="M 936 320 L 1040 320 A 8 8 0 0 1 1048 328 L 1048 408" fill="none" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <rect x="960" y="296" width="66" height="16" rx="2" fill="#f7f7f4"/>
+        <text x="993" y="307" fill="#5c5c5c" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">裁定入账/退币</text>
+
+        <!-- ================================================================
+             NODES (9 nodes, strict 4px grid, max 2 focal heavy-ink nodes)
+             ================================================================ -->
+
+        <!-- N1: 建档与预约下单 (Lane 1, Col 1) -->
+        <rect x="176" y="48" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="176" y="48" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="184" y="54" width="38" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="203" y="63" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">INPUT</text>
+        <text x="256" y="84" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">建档与预约下单</text>
+        <text x="256" y="100" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">长辈大字 / 子女代办</text>
+
+        <!-- N2: 额度预冻结与脱敏 (Lane 4, Col 1) -->
+        <rect x="176" y="408" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="176" y="408" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="184" y="414" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="206" y="423" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">GUARD</text>
+        <text x="256" y="444" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">额度预冻结与脱敏</text>
+        <text x="256" y="460" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">先补后币 · @Sensitive</text>
+
+        <!-- N4: 公海抢单接单 (Lane 2, Col 2) -->
+        <rect x="376" y="168" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="376" y="168" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="384" y="174" width="38" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="403" y="183" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">LOCK</text>
+        <text x="456" y="204" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">公海并发抢单</text>
+        <text x="456" y="220" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">Redisson + 乐观锁</text>
+
+        <!-- N3: 四维智能派单 (Lane 3, Col 2) -->
+        <rect x="376" y="288" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="376" y="288" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="384" y="294" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="406" y="303" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">SCORE</text>
+        <text x="456" y="324" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">四维智能推荐派单</text>
+        <text x="456" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">Haversine 离线加权</text>
+
+        <!-- N5: 上门围栏与水印签出 (Lane 2, Col 3) — FOCAL #1 -->
+        <rect x="576" y="168" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="576" y="168" width="160" height="64" rx="6" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
+        <rect x="584" y="174" width="44" height="12" rx="2" fill="#111111"/>
+        <text x="606" y="183" fill="#ffffff" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">FOCAL</text>
+        <text x="656" y="204" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">围栏打卡与水印签出</text>
+        <text x="656" y="220" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">200m 围栏 · 防伪水印</text>
+
+        <!-- N7: 老人确认与评价 (Lane 1, Col 3) -->
+        <rect x="576" y="48" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="576" y="48" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="584" y="54" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="606" y="63" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">CHECK</text>
+        <text x="656" y="84" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">服务确认与星级评价</text>
+        <text x="656" y="100" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">满意度打分 / 问题申诉</text>
+
+        <!-- N6: 自动风控检测 (Lane 4, Col 4) -->
+        <rect x="776" y="408" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="776" y="408" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="784" y="414" width="38" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="803" y="423" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">RISK</text>
+        <text x="856" y="444" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">三类风控自动检测</text>
+        <text x="856" y="460" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">偏离 / 时长 / 低星拦截</text>
+
+        <!-- N8: 异常工单人工复核 (Lane 3, Col 4) -->
+        <rect x="776" y="288" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="776" y="288" width="160" height="64" rx="6" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <rect x="784" y="294" width="44" height="12" rx="2" fill="transparent" stroke="rgba(26,26,26,0.32)" stroke-width="0.8"/>
+        <text x="806" y="303" fill="#4a4a4a" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">AUDIT</text>
+        <text x="856" y="324" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">异常工单人工复核</text>
+        <text x="856" y="340" fill="#5c5c5c" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">核查水印 · 裁定结算</text>
+
+        <!-- N9: 时间银行与驿站核销 (Lane 4, Col 5) — FOCAL #2 -->
+        <rect x="968" y="408" width="160" height="64" rx="6" fill="#f7f7f4"/>
+        <rect x="968" y="408" width="160" height="64" rx="6" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
+        <rect x="976" y="414" width="44" height="12" rx="2" fill="#111111"/>
+        <text x="998" y="423" fill="#ffffff" font-size="7" font-family="'Geist Mono',monospace" text-anchor="middle">FOCAL</text>
+        <text x="1048" y="444" fill="#111111" font-size="12" font-weight="600" font-family="'Geist','Noto Sans SC',sans-serif" text-anchor="middle">时间银行与驿站核销</text>
+        <text x="1048" y="460" fill="#2b2b2b" font-size="9" font-family="'Geist Mono','Noto Sans SC',monospace" text-anchor="middle">双指标流水 · 8位核销码</text>
+
+        <!-- ================================================================
+             HORIZONTAL LEGEND STRIP AT BOTTOM
+             ================================================================ -->
+        <line x1="20" y1="528" x2="1140" y2="528" stroke="rgba(26,26,26,0.16)" stroke-width="0.9"/>
+        <text x="20" y="552" fill="#4a4a4a" font-size="8.5" font-family="'Geist Mono','Noto Sans SC',monospace" letter-spacing="0.14em">图例 LEGEND</text>
+
+        <!-- Item 1: Heavy focal node -->
+        <rect x="136" y="541" width="18" height="14" rx="3" fill="rgba(17,17,17,0.08)" stroke="#111111" stroke-width="1.8"/>
+        <text x="162" y="552" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">核心防作弊与账务关键节点</text>
+
+        <!-- Item 2: Standard node -->
+        <rect x="364" y="541" width="18" height="14" rx="3" fill="#f7f7f4" stroke="#4a4a4a" stroke-width="1.1"/>
+        <text x="390" y="552" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">标准业务处理节点</text>
+
+        <!-- Item 3: Primary flow arrow -->
+        <line x1="540" y1="548" x2="572" y2="548" stroke="#111111" stroke-width="1.6" marker-end="url(#arrow-accent)"/>
+        <text x="582" y="552" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">主业务履约路径</text>
+
+        <!-- Item 4: Dashed fallback/exception arrow -->
+        <line x1="712" y1="548" x2="744" y2="548" stroke="#4a4a4a" stroke-width="1.3" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <text x="754" y="552" fill="#2b2b2b" font-size="9.5" font-family="'Geist','Noto Sans SC',sans-serif">超时兜底派单 / 异常复核分支</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

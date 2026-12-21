@@ -25,6 +25,7 @@ Thumbs.db
 
 # Local Runtime Uploads & Env Secrets
 uploads/
+logs/
 data/
 .env
 .env.local

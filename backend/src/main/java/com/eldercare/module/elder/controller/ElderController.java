@@ -7,6 +7,7 @@ import com.eldercare.module.elder.entity.FamilyElderBind;
 import com.eldercare.module.elder.service.ElderService;
 import com.eldercare.module.elder.vo.ElderProfileVO;
 import com.eldercare.security.SecurityUtils;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+@Tag(name = "2. 老人档案、亲情绑定与明文审计")
 @RestController
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
